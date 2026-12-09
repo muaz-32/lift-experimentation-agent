@@ -1,0 +1,15 @@
+{
+  "name": "calm-store",
+  "description": "A healthy store with nothing wrong, running an A/A test. Anything an analyst flags here is a false alarm.",
+  "days": 28,
+  "daily_sessions": 2500,
+  "seed": 11,
+  "experiments": [
+    {
+      "id": "aa-check",
+      "step": "home",
+      "true_multiplier": 1.0,
+      "description": "A/A test: both versions identical"
+    }
+  ]
+}

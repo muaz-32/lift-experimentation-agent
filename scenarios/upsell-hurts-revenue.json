@@ -1,0 +1,16 @@
+{
+  "name": "upsell-hurts-revenue",
+  "description": "A discount pop-up at the cart gets more people to buy, but they spend less: more orders, less revenue per order.",
+  "days": 28,
+  "daily_sessions": 3000,
+  "seed": 15,
+  "experiments": [
+    {
+      "id": "cart-discount-popup",
+      "step": "cart",
+      "true_multiplier": 1.1,
+      "revenue_multiplier": 0.82,
+      "description": "10% off pop-up on the cart page"
+    }
+  ]
+}

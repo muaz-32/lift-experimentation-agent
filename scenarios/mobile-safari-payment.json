@@ -1,0 +1,27 @@
+{
+  "name": "mobile-safari-payment",
+  "description": "Payment fails for many mobile Safari users from day 10. Meanwhile, new product photos really do help a little.",
+  "days": 28,
+  "daily_sessions": 3000,
+  "seed": 12,
+  "planted": [
+    {
+      "step": "payment",
+      "multiplier": 0.55,
+      "where": {
+        "device": "mobile",
+        "browser": "safari"
+      },
+      "start_day": 10,
+      "label": "Mobile Safari payment failures since day 10"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "product-photos",
+      "step": "product",
+      "true_multiplier": 1.12,
+      "description": "Bigger product photos with zoom"
+    }
+  ]
+}

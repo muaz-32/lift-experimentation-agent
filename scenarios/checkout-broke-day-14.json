@@ -1,0 +1,15 @@
+{
+  "name": "checkout-broke-day-14",
+  "description": "A release on day 14 breaks the checkout form for everyone.",
+  "days": 28,
+  "daily_sessions": 2500,
+  "seed": 13,
+  "planted": [
+    {
+      "step": "checkout",
+      "multiplier": 0.7,
+      "start_day": 14,
+      "label": "Checkout form broken for all visitors from day 14"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "broken-tracking",
+  "description": "A one-page checkout test whose variant loses 6% of its tracking events. The raw numbers look like a loss; the split is broken.",
+  "days": 21,
+  "daily_sessions": 3000,
+  "seed": 14,
+  "experiments": [
+    {
+      "id": "one-page-checkout",
+      "step": "cart",
+      "true_multiplier": 1.05,
+      "logging_loss_b": 0.06,
+      "description": "Single-page checkout"
+    }
+  ]
+}
