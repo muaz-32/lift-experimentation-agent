@@ -9,6 +9,9 @@ dependencies = [
     "scipy>=1.11",
     "pandas>=2.1",
     "duckdb>=1.0",
+    "openai>=1.50",
+    "anthropic>=0.70",
+    "python-dotenv>=1.0",
 ]
 
 [project.optional-dependencies]

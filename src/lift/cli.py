@@ -101,6 +101,73 @@ def cmd_sample_size(args) -> int:
     return 0
 
 
+def _short(args: dict) -> str:
+    text = ", ".join(f"{k}={v}" for k, v in args.items())
+    return text if len(text) <= 90 else text[:90] + "…"
+
+
+def cmd_analyze(args) -> int:
+    import json
+    import time
+
+    from dotenv import load_dotenv
+
+    from .analyst import run_analyst, to_markdown
+    from .analyst.agent import trajectory_json
+    from .analyst.grading import grade
+    from .llm import ConfigError, build_conversation_factory
+
+    if args.env_file.exists():
+        load_dotenv(args.env_file)
+    try:
+        factory, model_label = build_conversation_factory(args.provider, args.model)
+    except ConfigError as e:
+        raise ValueError(f"{e} (looked for settings in {args.env_file})") from None
+    con = data.connect(args.db)
+    print(f"Analysing {args.db} with {model_label}")
+
+    def on_step(step, text, calls):
+        for c in calls:
+            print(f"  {step:>2}. {c.name}({_short(c.arguments) if c.name != 'submit_report' else '…'})")
+
+    result = run_analyst(factory, con, max_steps=args.max_steps, on_step=on_step)
+    out = args.out / f"{Path(args.db).stem}-{time.strftime('%Y%m%d-%H%M%S')}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "trajectory.json").write_text(trajectory_json(result))
+    meta = {"model": model_label, "status": result.status, "steps": result.steps,
+            "input_tokens": result.input_tokens, "output_tokens": result.output_tokens,
+            "duration_s": result.duration_s, "error": result.error}
+    print(f"\nStatus: {result.status} after {result.steps} steps, {result.duration_s}s, "
+          f"{result.input_tokens + result.output_tokens:,} tokens.")
+    if result.error:
+        print(f"Error: {result.error[:300]}")
+    if result.report is not None:
+        store = data.connect(args.db).execute("SELECT value FROM store_info WHERE key = 'name'").fetchone()[0]
+        (out / "report.md").write_text(to_markdown(result.report, store))
+        (out / "report.json").write_text(result.report.to_json())
+        print("\n" + to_markdown(result.report, store))
+        if args.scenario:
+            g = grade(result.report, StoreConfig.load(args.scenario), con)
+            meta["grade"] = {"found": g.found, "planted": len(g.problems), "false_alarms": len(g.false_alarms),
+                             "experiments_correct": g.experiments_correct, "experiments": len(g.experiments),
+                             "perfect": g.perfect}
+            (out / "grade.txt").write_text(g.summary() + "\n")
+            print("Grade against the hidden truth:\n" + g.summary())
+    (out / "run.json").write_text(json.dumps(meta, indent=2))
+    print(f"\nSaved to {out}")
+    return 0 if result.report is not None else 1
+
+
+def cmd_grade(args) -> int:
+    from .analyst import Report
+    from .analyst.grading import grade
+
+    import json
+    report = Report.from_dict(json.loads(Path(args.report).read_text()))
+    print(grade(report, StoreConfig.load(args.scenario), data.connect(args.db)).summary())
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lift", description="Lift: an AI experimentation analyst (M1: data and stats).")
     sub = p.add_subparsers(dest="command", required=True)
@@ -137,6 +204,22 @@ def _parser() -> argparse.ArgumentParser:
     n.add_argument("--daily", type=float, help="Eligible visitors per day, to estimate duration.")
     n.add_argument("--traffic-share", type=float, default=1.0)
     n.set_defaults(fn=cmd_sample_size)
+
+    a = sub.add_parser("analyze", help="Run the AI analyst on a store and write its report.")
+    a.add_argument("db", type=Path)
+    a.add_argument("--scenario", type=Path, help="Scenario file, to grade the report against its hidden truth.")
+    a.add_argument("--provider", help="Overrides LLM_PROVIDER.")
+    a.add_argument("--model", help="Overrides LLM_MODEL.")
+    a.add_argument("--max-steps", type=int, default=30)
+    a.add_argument("--env-file", type=Path, default=Path(".env"), help="Where LLM settings and keys are.")
+    a.add_argument("--out", type=Path, default=Path("reports"))
+    a.set_defaults(fn=cmd_analyze)
+
+    g = sub.add_parser("grade", help="Grade a saved report against a scenario's hidden truth.")
+    g.add_argument("report", type=Path, help="A report.json written by `lift analyze`.")
+    g.add_argument("scenario", type=Path)
+    g.add_argument("db", type=Path)
+    g.set_defaults(fn=cmd_grade)
     return p
 
 
