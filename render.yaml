@@ -36,3 +36,6 @@ services:
       - path: /llms*.txt
         name: Content-Type
         value: text/plain; charset=utf-8
+      - path: /site.webmanifest
+        name: Content-Type
+        value: application/manifest+json
