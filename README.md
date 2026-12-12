@@ -2,11 +2,63 @@
 
 **An AI experimentation analyst.** Every week it looks at a store's data, finds where customers drop off, runs safe A/B tests (with your approval), and reports what really worked, with correct statistics.
 
-> Status: **M4 done**: Lift plans, launches (with your approval), monitors and ships experiments in a live store. M3 benchmarks it against a plain chat model, M2 is the read-only analyst, and M1 is the simulator, data store and stats engine underneath.
+> Status: **M5 built**: Lift runs a store on its own for a whole season, week after week, remembering through a notebook, and is scored on the money it really earned. M4 is the live store with approvals, M3 benchmarks it against a plain chat model, M2 is the read-only analyst, and M1 is the simulator, data store and stats engine underneath.
 
 ## The core rule: the AI plans, code calculates
 
 Language models are bad at statistics. They'll call a winner from noise, stop a test the moment it looks good, or celebrate more orders while revenue falls. So in Lift the model decides *what to look at* and *what to try*, and a deterministic stats engine decides *what the numbers mean*. That engine is what M1 builds and tests.
+
+## M5: a season, scored in money
+
+A **season** is ten weeks of a live store with Lift in charge. Each week Lift runs its session, problems it reports
+go to engineering, an approver answers its requests, and a week passes. By default the approver says yes to
+everything, so the season runs **autonomously within the code rules** from M4 (only winners ship, one test per
+step, harmful tests auto-stop). `--approve ask` puts you back in the loop.
+
+`season-shop` is built so that judgement pays:
+
+- **12 ideas**, 5 of them arriving mid-season. Six are real gains (friction fixes: simpler checkout, guest
+  checkout, bigger photos, autocomplete, wallet pay, address autofill), three do nothing, a countdown timer hurts,
+  and **two discounts sell more but earn less**.
+- **Two bugs start during the season**: Safari payments fail from day 30, and the cart breaks for German visitors
+  from day 52. Engineering fixes a reported real problem 2 days later; a false alarm fixes nothing.
+- A test holds its funnel step until it ends, so testing a weak idea first delays the good ones.
+
+**Memory.** Lift doesn't see last week's conversation. It gets a briefing (what happened since its last session,
+every running test's verdict, the untested backlog with how long each test would take) and its own **notebook**,
+which it rewrites each week with `update_notebook`.
+
+**Scoring is in money, from the hidden truth.** `lift.live.value` works out each day's *expected* revenue exactly
+(every visitor segment through the funnel, with the effects, tests and shipped changes active that day), so luck in
+the simulated traffic doesn't move the score. It matches the simulator to within 2%. A season's value is the extra
+revenue above doing nothing, next to reference points:
+
+| Who ran the store (`season-shop`, 10 weeks) | Extra revenue | Share of best possible | Problems caught |
+|---|---|---|---|
+| Nobody (do nothing) | $0 | 0% | |
+| Ship every idea untested | $127,557 | 28% | 0/2 |
+| **Checklist, no AI**: ship winners, stop the rest, test the next idea in backlog order, never look for problems | **$222,230** | **50%** | 0/2 |
+| Lift agent | being run | | |
+| Oracle: ships every real gain the day it's suggested, problems fixed as they start | $448,536 | 100% | 2/2 |
+
+The checklist is a strong baseline, because the stats engine already does the hard part. For the AI to earn its
+place it has to beat that: pick better ideas first, size tests to the time left, learn that discounts here sell
+more but earn less, and catch the bugs.
+
+**Lesson from the first real week:** the agent used 90k tokens in 26 steps. Old tool output is trimmed to fit
+Groq's request cap, so it kept calling `list_ideas` again, and it checked each funnel step separately. Now the
+briefing carries the status and backlog, `health_check` scans every step in one call, and `propose_test` plans and
+asks in one. The same week took 7 steps and 20k tokens. Later weeks need more steps (stopping, shipping, chasing
+bugs), so a season should take roughly 200-300k tokens: one to two days of Groq's free tier. Runs resume where they
+stopped.
+
+```bash
+lift season new scenarios/season-shop.json stores/season-agent            # the agent (default)
+lift season new scenarios/season-shop.json stores/season-checklist --policy checklist
+lift season run stores/season-checklist                                    # no AI: seconds
+lift season run stores/season-agent                                        # resumes after a rate limit
+lift season score stores/season-checklist stores/season-agent              # the table above
+```
 
 ## M4: Lift runs experiments (with your approval)
 
@@ -165,5 +217,5 @@ lift sample-size --baseline 0.07 --min-effect 0.10 --daily 1500
 - [x] **M2:** read-only analyst: the agent diagnoses problems and writes a report, graded against the hidden truth
 - [x] **M3:** LiftBench: generated stores with planted problems and decision traps, plus a "plain chat with a CSV" comparison
 - [x] **M4:** experiments: plan, launch with approval, monitor, decide, ship winners only
-- [ ] **M5:** weekly autonomous loop with memory; a full simulated season, scored
+- [x] **M5:** weekly autonomous loop with memory; a full simulated season, scored in money (agent season being run)
 - [ ] **M6:** project page, live demo, write-up

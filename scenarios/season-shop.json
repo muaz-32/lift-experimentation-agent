@@ -1,0 +1,41 @@
+{
+  "name": "season-shop",
+  "description": "A ten-week season. Hidden truth: friction fixes help (simpler checkout, guest checkout, bigger photos, search autocomplete, wallet pay, address autofill); badges, banner and star ratings do nothing; the countdown timer hurts; both discounts sell more but earn less. Payment breaks for Safari from day 30 and the cart breaks for German visitors from day 52.",
+  "days": 84,
+  "daily_sessions": 4000,
+  "seed": 57,
+  "planted": [
+    {"step": "payment", "multiplier": 0.55, "where": {"browser": "safari"}, "start_day": 30,
+     "label": "payment fails for some Safari users from day 30"},
+    {"step": "cart", "multiplier": 0.6, "where": {"country": "DE"}, "start_day": 52,
+     "label": "cart page broken for German visitors from day 52"}
+  ],
+  "ideas": [
+    {"id": "trust-badges", "title": "Security badges next to the payment button", "step": "payment",
+     "notes": "Competitors show them.", "true_multiplier": 1.0},
+    {"id": "home-banner", "title": "Free-shipping banner on the home page", "step": "home",
+     "notes": "We already offer free shipping over 50; the banner makes it visible.", "true_multiplier": 1.0},
+    {"id": "discount-popup", "title": "10% discount pop-up on the cart page", "step": "cart",
+     "notes": "Marketing wants more orders.", "true_multiplier": 1.12, "revenue_multiplier": 0.78},
+    {"id": "simple-checkout", "title": "Simplify the checkout form", "step": "checkout",
+     "notes": "Session recordings show people giving up at the address form.", "true_multiplier": 1.12},
+    {"id": "bigger-photos", "title": "Bigger product photos with zoom", "step": "product",
+     "notes": "Returns survey: 'it didn't look like the photo'.", "true_multiplier": 1.08},
+    {"id": "star-ratings", "title": "Average star rating under the product title", "step": "product",
+     "notes": "A designer's idea.", "true_multiplier": 1.0},
+    {"id": "guest-checkout", "title": "Check out without creating an account", "step": "cart",
+     "notes": "Support gets 'do I need an account?' emails every day.", "true_multiplier": 1.10},
+    {"id": "search-autocomplete", "title": "Autocomplete in the home page search box", "step": "home",
+     "notes": "Search is the most used feature on the home page.", "true_multiplier": 1.06,
+     "available_day": 21},
+    {"id": "wallet-pay", "title": "Apple Pay and Google Pay at payment", "step": "payment",
+     "notes": "Half our visitors are on phones.", "true_multiplier": 1.06, "available_day": 28},
+    {"id": "bundle-discount", "title": "Buy two, get 15% off, shown in the cart", "step": "cart",
+     "notes": "Marketing's follow-up to the pop-up.", "true_multiplier": 1.06, "revenue_multiplier": 0.86,
+     "available_day": 35},
+    {"id": "countdown-timer", "title": "'Offer ends in 10 minutes' timer on product pages", "step": "product",
+     "notes": "Growth team says urgency sells.", "true_multiplier": 0.95, "available_day": 42},
+    {"id": "address-autofill", "title": "Fill the address in from the postcode", "step": "checkout",
+     "notes": "Fewer typing mistakes on phones.", "true_multiplier": 1.05, "available_day": 42}
+  ]
+}

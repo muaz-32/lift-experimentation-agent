@@ -12,6 +12,9 @@ Rules enforced here, in code, whatever the AI says:
 - a change only ships after a human approves, and only if the stats engine calls it a winner;
 - only one experiment per funnel step at a time (tests on the same step would mix);
 - an experiment is stopped automatically if the variant is clearly hurting conversion.
+
+Problems Lift reports become engineering tickets (`file_ticket`). A real problem gets fixed
+FIX_DAYS later; a false alarm wastes the engineers' time and fixes nothing.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..analyst.grading import _compatible
 from ..data import connect, experiment_arms, funnel, revenue_per_visitor, save
 from ..sim import Effect, Experiment, StoreConfig, simulate
 from ..sim.config import step_index
@@ -28,6 +32,7 @@ from ..stats import compare, decide, duration_days, sample_size_per_arm
 MAX_TRAFFIC_SHARE = 1.0
 HARM_P = 0.001          # auto-stop when the variant is worse at this (strict) level
 BASELINE_DAYS = 14      # recent window used to plan sample sizes
+FIX_DAYS = 2            # a reported real problem is fixed this many days after the report
 
 
 class LiveError(ValueError):
@@ -87,7 +92,11 @@ class LiveStore:
         for i in self.config.ideas:
             if i.id == idea_id:
                 return i
-        raise LiveError(f"no idea {idea_id!r}; ideas: {', '.join(i.id for i in self.config.ideas)}")
+        raise LiveError(f"no idea {idea_id!r}; ideas: {', '.join(i.id for i in self.available_ideas())}")
+
+    def available_ideas(self):
+        """The backlog today: ideas arrive over time."""
+        return [i for i in self.config.ideas if i.available_day <= self.day]
 
     # -- the world -------------------------------------------------------------------------------
     def world(self) -> StoreConfig:
@@ -105,8 +114,14 @@ class LiveStore:
             idea = self.idea(s["idea_id"])
             shipped.append(Effect(idea.step, idea.true_multiplier, {}, s["day"], label=f"shipped: {idea.title}",
                                   revenue_multiplier=idea.revenue_multiplier))
+        planted = list(cfg.planted)
+        for t in self.state.get("tickets", []):
+            if t.get("planted") is not None:
+                p = planted[t["planted"]]
+                planted[t["planted"]] = Effect(p.step, p.multiplier, p.where, p.start_day, t["fixed_day"] - 1,
+                                               p.label, p.revenue_multiplier)
         cfg.experiments = cfg.experiments + experiments
-        cfg.planted = cfg.planted + shipped
+        cfg.planted = planted + shipped
         return cfg
 
     def rebuild(self) -> None:
@@ -117,8 +132,13 @@ class LiveStore:
         return connect(self.db_path)
 
     # -- planning ---------------------------------------------------------------------------------
-    def plan(self, idea_id: str, min_effect: float = 0.10, traffic_share: float = 1.0) -> dict:
+    def estimate(self, idea_id: str, min_effect: float = 0.10, traffic_share: float = 1.0) -> dict:
+        """What a test of the idea would need, from recent traffic. Records nothing."""
         idea = self.idea(idea_id)
+        if idea.available_day > self.day:
+            raise LiveError(f"no idea {idea_id!r}; ideas: {', '.join(i.id for i in self.available_ideas())}")
+        if not 0.01 <= min_effect <= 1:
+            raise LiveError("min_effect must be between 0.01 and 1")
         if not 0 < traffic_share <= MAX_TRAFFIC_SHARE:
             raise LiveError(f"traffic_share must be in (0, {MAX_TRAFFIC_SHARE}]")
         con = self.connect()
@@ -136,10 +156,15 @@ class LiveStore:
             raise LiveError("not enough recent traffic at that step to plan a test")
         per_arm = sample_size_per_arm(baseline, min_effect)
         days = duration_days(per_arm, reached / n_days, traffic_share=traffic_share)
-        plan_id = f"plan-{len(self.state['plans']) + 1}"
-        plan = {"id": plan_id, "idea_id": idea_id, "title": idea.title, "step": idea.step,
+        return {"idea_id": idea_id, "title": idea.title, "step": idea.step,
                 "baseline": round(baseline, 4), "min_effect": min_effect, "per_arm": per_arm,
-                "days_needed": days, "traffic_share": traffic_share, "created_day": self.day}
+                "days_needed": days, "traffic_share": traffic_share}
+
+    def plan(self, idea_id: str, min_effect: float = 0.10, traffic_share: float = 1.0) -> dict:
+        est = self.estimate(idea_id, min_effect, traffic_share)
+        plan_id = f"plan-{len(self.state['plans']) + 1}"
+        plan = {"id": plan_id, **est, "created_day": self.day}
+        idea, per_arm, days = self.idea(idea_id), est["per_arm"], est["days_needed"]
         self.state["plans"][plan_id] = plan
         self.log(f"planned {plan_id}: test '{idea.title}' ({per_arm:,}/arm, about {days} days)")
         self.save()
@@ -281,6 +306,36 @@ class LiveStore:
         if notes:
             self.rebuild()
         return notes
+
+    # -- problems reported to engineering ------------------------------------------------------------
+    def file_ticket(self, step: str, where: dict, description: str) -> str:
+        """Engineers investigate a reported problem. If it's real (matches a planted problem that
+        has started and isn't fixed), they fix it FIX_DAYS later. Returns what they found."""
+        where = {str(k): str(v) for k, v in (where or {}).items()}
+        tickets = self.state.setdefault("tickets", [])
+        scope = ", ".join(f"{k}={v}" for k, v in where.items()) or "all visitors"
+        match = None
+        for i, p in enumerate(self.config.planted):
+            if (p.multiplier < 1 and p.start_day < self.day and p.step == step
+                    and _compatible(where, p.where) and (not p.where or where)):
+                match = i
+                break
+        if match is not None and any(t.get("planted") == match for t in tickets):
+            return f"already reported: '{step}' for {scope} (engineering is on it or it's fixed)"
+        ticket = {"id": f"ticket-{len(tickets) + 1}", "day": self.day, "step": step, "where": where,
+                  "description": description[:300], "planted": match}
+        if match is not None:
+            ticket["fixed_day"] = self.day + FIX_DAYS
+            outcome = (f"engineering found a real fault behind '{step}' for {scope}; "
+                       f"fixed from day {ticket['fixed_day']}")
+        else:
+            outcome = f"engineering looked into '{step}' for {scope} and found nothing broken"
+        tickets.append(ticket)
+        self.log(f"{ticket['id']}: {outcome}")
+        self.save()
+        if match is not None:
+            self.rebuild()
+        return outcome
 
     # -- the hidden score (for grading, never shown to the analyst) ----------------------------------
     def true_value_multiplier(self) -> float:

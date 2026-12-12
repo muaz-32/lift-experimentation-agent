@@ -94,13 +94,16 @@ MIN_MEANINGFUL_CHANGE = 0.10
 
 
 def when_did_it_change(con, from_step: str, *, where: dict | None = None, min_days_each_side: int = 3,
-                       alpha: float = 0.05, min_change: float = MIN_MEANINGFUL_CHANGE) -> ChangePoint:
+                       alpha: float = 0.05, min_change: float = MIN_MEANINGFUL_CHANGE,
+                       since_day: int | None = None) -> ChangePoint:
     """Find the day this step's rate shifted the most, and whether that shift is real.
 
     Tries every split day (leaving `min_days_each_side` days on each side), compares the
-    rate before vs after, and keeps the strongest split.
+    rate before vs after, and keeps the strongest split. `since_day` looks only at recent days.
     """
     days = daily_rates(con, from_step, where=where)
+    if since_day is not None:
+        days = [d for d in days if d.day >= since_day]
     candidates = range(min_days_each_side, len(days) - min_days_each_side + 1)
     best = None
     for split in candidates:

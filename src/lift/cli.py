@@ -288,12 +288,85 @@ def cmd_live(args) -> int:
         md = to_markdown(result.report, f"{store.config.name}, day {store.day}")
         (out / f"day-{store.day:03d}-{time.strftime('%H%M%S')}.md").write_text(md)
         print("\n" + md)
+        for p in result.report.problems:
+            print("Reported to engineering: " + store.file_ticket(p.step, p.where, p.description))
     pending = LiveStore(args.dir).pending()
     if pending:
         print("Waiting for your approval (lift live approve DIR REQ / lift live reject DIR REQ):")
         for r in pending:
             print(f"  {r['id']}: {r['kind']} {r['target']}: {r['reason']}")
     return 0 if result.report is not None else 1
+
+
+def _ask(store, request) -> tuple[bool, str]:
+    answer = input(f"  {request['id']}: {request['kind']} {request['target']}: {request['reason']}\n"
+                   f"  Approve? [y/N] ").strip().lower()
+    return answer in ("y", "yes"), "" if answer in ("y", "yes") else "rejected by the human"
+
+
+def cmd_season(args) -> int:
+    from .live.season import ChecklistPolicy, Season, approve_all, money, score_markdown, score_season
+
+    if args.season_command == "new":
+        season = Season.create(args.scenario, args.dir, weeks=args.weeks, policy=args.policy,
+                               start_day=args.start_day)
+        print(f"Season of {args.weeks} weeks for {season.store.config.name!r} in {args.dir}, run by the "
+              f"{args.policy}. Next: `lift season run {args.dir}`.")
+        return 0
+    if args.season_command == "score":
+        scores = [score_season(Season(d)) for d in args.dirs]
+        md = score_markdown(scores)
+        print(md)
+        for s in scores:
+            print(f"{s['policy']}: {money(s['value'])} extra revenue, {s['share_of_oracle']:.0%} of the best possible.")
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(md)
+            print(f"Wrote {args.out}")
+        return 0
+
+    season = Season(args.dir)
+    if season.state["policy"] == "agent":
+        from dotenv import load_dotenv
+
+        from .live.season import AgentPolicy
+        from .llm import ConfigError, build_conversation_factory
+        if args.env_file.exists():
+            load_dotenv(args.env_file)
+        try:
+            factory, model_label = build_conversation_factory(args.provider, args.model)
+        except ConfigError as e:
+            raise ValueError(f"{e} (looked for settings in {args.env_file})") from None
+
+        def on_step(step, text, calls):
+            for c in calls:
+                print(f"    {step:>2}. {c.name}({_short(c.arguments) if c.name not in ('submit_report', 'update_notebook') else '…'})")
+        policy = AgentPolicy(factory, max_steps=args.max_steps, on_step=on_step)
+        print(f"Season {season.store.config.name}, run by Lift with {model_label}")
+    else:
+        policy = ChecklistPolicy()
+        print(f"Season {season.store.config.name}, run by the no-AI checklist")
+    approver = _ask if args.approve == "ask" else approve_all
+    played = 0
+    while not season.done and (args.weeks is None or played < args.weeks):
+        print(f"\nWeek {season.state['week'] + 1}/{season.state['weeks']} (day {season.store.day})")
+        result = season.run_week(policy, approver)
+        if result.status == "llm_error":
+            print(f"  The provider failed: {result.notes[-1] if result.notes else ''}\n"
+                  f"  Nothing was recorded for this week. Run the same command again later to resume.")
+            return 1
+        played += 1
+        line = f"  {result.status}"
+        if result.tokens:
+            line += f", {result.steps} steps, {result.tokens:,} tokens"
+        print(line)
+        for n in result.notes:
+            print(f"  - {n}")
+    if season.done:
+        s = score_season(season)
+        print(f"\nSeason over. Extra revenue: {money(s['value'])} ({s['share_of_oracle']:.0%} of the best possible). "
+              f"`lift season score {args.dir}` for the full table.")
+    return 0
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -397,6 +470,29 @@ def _parser() -> argparse.ArgumentParser:
     ls.add_argument("--max-steps", type=int, default=30)
     ls.add_argument("--env-file", type=Path, default=Path(".env"))
     lv.set_defaults(fn=cmd_live)
+
+    se = sub.add_parser("season", help="M5: Lift runs a store week after week on its own, scored on revenue.")
+    ssub = se.add_subparsers(dest="season_command", required=True)
+    sn = ssub.add_parser("new", help="Start a season in a new folder.")
+    sn.add_argument("scenario", type=Path)
+    sn.add_argument("dir", type=Path)
+    sn.add_argument("--weeks", type=int, default=10)
+    sn.add_argument("--policy", choices=["agent", "checklist"], default="agent",
+                    help="Who runs the weekly session: the Lift agent, or a fixed checklist with no AI.")
+    sn.add_argument("--start-day", type=int, default=14)
+    sr = ssub.add_parser("run", help="Play the season's weeks (resumes where it stopped).")
+    sr.add_argument("dir", type=Path)
+    sr.add_argument("--weeks", type=int, help="Play at most this many weeks now.")
+    sr.add_argument("--approve", choices=["auto", "ask"], default="auto",
+                    help="auto: approve every request the rules allow. ask: you decide each one.")
+    sr.add_argument("--provider")
+    sr.add_argument("--model")
+    sr.add_argument("--max-steps", type=int, default=30)
+    sr.add_argument("--env-file", type=Path, default=Path(".env"))
+    sc = ssub.add_parser("score", help="Score seasons on the hidden truth, next to the reference points.")
+    sc.add_argument("dirs", type=Path, nargs="+")
+    sc.add_argument("--out", type=Path)
+    se.set_defaults(fn=cmd_season)
     return p
 
 

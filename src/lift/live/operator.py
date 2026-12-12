@@ -87,7 +87,7 @@ class OperatorTools(AnalystTools):
         for e in self.store.experiments():
             tried[e.idea_id] = f"{e.status} as {e.id}"
         lines = [f"- {i.id} (on '{i.step}'): {i.title}. {i.notes}".rstrip() + f" [{tried.get(i.id, 'untested')}]"
-                 for i in self.store.config.ideas]
+                 for i in self.store.available_ideas()]
         busy = sorted(self.store._busy_steps())
         return "Backlog:\n" + "\n".join(lines) + f"\nSteps with a running test: {', '.join(busy) or 'none'}."
 
@@ -105,6 +105,9 @@ class OperatorTools(AnalystTools):
         views = self.store.experiments()
         if not views:
             return "No experiments yet."
+        return self._status_lines(views)
+
+    def _status_lines(self, views) -> str:
         lines = []
         for e in views:
             head = f"- {e.id} '{e.title}' on '{e.step}', started day {e.start_day}, {e.status}"

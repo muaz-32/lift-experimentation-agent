@@ -115,6 +115,7 @@ class Idea:
     notes: str = ""
     true_multiplier: float = 1.0   # hidden: real effect on moving on from `step`
     revenue_multiplier: float = 1.0  # hidden: real effect on order value
+    available_day: int = 0         # the day the idea joins the backlog (new ideas arrive mid-season)
 
     def __post_init__(self) -> None:
         transition_index(self.step)

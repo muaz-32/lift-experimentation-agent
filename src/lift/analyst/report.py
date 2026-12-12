@@ -52,8 +52,9 @@ class Report:
 VERDICTS = {v.value for v in Verdict}
 
 
-def parse_report(args: dict, known_experiments: set[str]) -> Report:
-    """Turn the model's `submit_report` arguments into a Report, or explain what's wrong."""
+def parse_report(args: dict, known_experiments: set[str], required: set[str] | None = None) -> Report:
+    """Turn the model's `submit_report` arguments into a Report, or explain what's wrong.
+    The report must cover `required` experiments (default: all of them)."""
     summary = str(args.get("summary", "")).strip()
     if not summary:
         raise ValueError("summary is required")
@@ -78,7 +79,7 @@ def parse_report(args: dict, known_experiments: set[str]) -> Report:
         if verdict not in VERDICTS:
             raise ValueError(f"experiments[{i}].verdict must be one of {', '.join(sorted(VERDICTS))}")
         experiments.append(ExperimentFinding(exp_id, verdict, str(e.get("recommendation", ""))))
-    missing = known_experiments - {e.id for e in experiments}
+    missing = (known_experiments if required is None else required) - {e.id for e in experiments}
     if missing:
         raise ValueError(f"the report must cover every experiment; missing: {', '.join(sorted(missing))}")
     return Report(summary, problems, experiments, [str(n) for n in args.get("notes") or []])
