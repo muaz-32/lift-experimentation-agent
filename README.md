@@ -1,6 +1,6 @@
 # Lift
 
-**[Project page →](https://muaz-32.github.io/lift-experimentation-agent/)**
+**[Website →](https://lift-experimentation-agent.onrender.com)**
 
 **An AI experimentation analyst.** Every week it looks at a store's data, finds where customers drop off, runs safe A/B tests (with your approval), and reports what really worked, with correct statistics.
 
