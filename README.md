@@ -1,5 +1,7 @@
 # Lift
 
+**[Project page →](https://muaz-32.github.io/lift-experimentation-agent/)**
+
 **An AI experimentation analyst.** Every week it looks at a store's data, finds where customers drop off, runs safe A/B tests (with your approval), and reports what really worked, with correct statistics.
 
 > Status: **M5 built**: Lift runs a store on its own for a whole season, week after week, remembering through a notebook, and is scored on the money it really earned. M4 is the live store with approvals, M3 benchmarks it against a plain chat model, M2 is the read-only analyst, and M1 is the simulator, data store and stats engine underneath.
@@ -234,4 +236,4 @@ lift sample-size --baseline 0.07 --min-effect 0.10 --daily 1500
 - [x] **M3:** LiftBench: generated stores with planted problems and decision traps, plus a "plain chat with a CSV" comparison
 - [x] **M4:** experiments: plan, launch with approval, monitor, decide, ship winners only
 - [x] **M5:** weekly autonomous loop with memory; a full simulated season, scored in money (agent season being run)
-- [ ] **M6:** project page, live demo, write-up
+- [x] **M6:** [project page](https://muaz-32.github.io/lift-experimentation-agent/), generated from the real runs by `scripts/build_site_data.py`
