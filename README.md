@@ -85,8 +85,8 @@ flowchart LR
     T --> S["Stats engine<br/>power · z-test · Welch · SRM · BH"]
     T --> D[("Data store<br/>DuckDB")]
     D --- SIM["Simulator<br/>planted bugs, true effects"]
-    T -->|requests| RRules in code
-    R -->|only winners ship| STORE["The store"]
+    T -->|requests| R{Rules in code}
+    R -->|only winners ship| STORE[The store]
 ```
 
 Each week Lift reads a **briefing** (what happened since last week, every running test's verdict, the untested
