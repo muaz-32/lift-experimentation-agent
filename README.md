@@ -1,16 +1,185 @@
+<div align="center">
+
+<img src="site/static/apple-touch-icon.png" width="72" alt="Lift logo">
+
 # Lift
 
-**[Website →](https://lift-experimentation-agent.onrender.com)**
+**The AI experimentation analyst that can't fudge the math.**
 
-**An AI experimentation analyst.** Every week it looks at a store's data, finds where customers drop off, runs safe A/B tests (with your approval), and reports what really worked, with correct statistics.
+Lift watches an online store's funnel every week, finds what broke, runs A/B tests with correct statistics
+and ships only real winners. The AI decides what to look at. Code decides what the numbers mean.
 
-> Status: **M5 built**: Lift runs a store on its own for a whole season, week after week, remembering through a notebook, and is scored on the money it really earned. M4 is the live store with approvals, M3 benchmarks it against a plain chat model, M2 is the read-only analyst, and M1 is the simulator, data store and stats engine underneath.
+[![Website](https://img.shields.io/badge/website-live-1b63d6?style=flat-square)](https://lift-experimentation-agent.onrender.com)
+[![Python](https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/tests-102%20passing-0a7a55?style=flat-square)](tests)
+[![LiftBench](https://img.shields.io/badge/LiftBench-9%2F9%20problems%20found-0b0d12?style=flat-square)](bench/RESULTS.md)
+[![Models](https://img.shields.io/badge/models-Groq%20%C2%B7%20Gemini%20%C2%B7%20Claude%20%C2%B7%20Ollama-6b7280?style=flat-square)](#models)
 
-## The core rule: the AI plans, code calculates
+[**Website**](https://lift-experimentation-agent.onrender.com) ·
+[How it works](https://lift-experimentation-agent.onrender.com/how-it-works/) ·
+[LiftBench](https://lift-experimentation-agent.onrender.com/benchmark/) ·
+[Season results](https://lift-experimentation-agent.onrender.com/season/) ·
+[Docs](https://lift-experimentation-agent.onrender.com/docs/)
 
-Language models are bad at statistics. They'll call a winner from noise, stop a test the moment it looks good, or celebrate more orders while revenue falls. So in Lift the model decides *what to look at* and *what to try*, and a deterministic stats engine decides *what the numbers mean*. That engine is what M1 builds and tests.
+<img src="media/lift-demo.gif" width="880" alt="A tour of the Lift website: a week of Lift's decisions, the benchmark, and the season chart with its hover tooltip, in light and dark mode">
 
-## M5: a season, scored in money
+</div>
+
+## Why Lift
+
+Language models are bad at statistics. Ask one about your A/B test and it will call a winner from noise, stop a
+test the moment it looks good, or celebrate more orders while revenue falls. So Lift splits the job:
+
+- **The model plans.** It decides which funnel step to investigate, which segment to split by, and which idea to
+  test next.
+- **Code calculates.** A tested statistics engine computes every sample size, p-value and verdict, and rules in
+  code decide what may launch, stop or ship.
+
+Every result below comes from **simulated stores with a hidden truth**: planted bugs and true effects that never
+enter the data. That way every decision Lift makes can be graded.
+
+## Results
+
+**LiftBench**: 12 generated stores with planted problems and experiment traps. The same model
+(`openai/gpt-oss-120b` on Groq's free tier) is graded two ways:
+
+| | Lift agent (tools + stats engine) | Plain chat with a CSV export |
+|---|---|---|
+| Planted problems found | **9/9** | 3/9 |
+| ...with the exact segment | **7/9** | 1/9 |
+| ...with the right start day | **9/9** | 2/9 |
+| False alarms | **1** | 8 |
+| Experiment verdicts right | **16/16** | 10/16 |
+| Perfect stores | **7/12** | 0/12 |
+| Median tokens per store | 48k | 7k |
+
+**A 10-week season**: one store, 12 ideas arriving over time, two bugs that start mid-season. Scored in exact
+expected revenue above doing nothing:
+
+| Who ran the store | Extra revenue | Share of the best possible |
+|---|---|---|
+| Ship every idea untested | $127,557 | 28% |
+| Checklist, no AI (same stats engine, backlog order, never looks for bugs) | $222,230 | 50% |
+| **Lift agent**, after 5 of 10 weeks | $99,590 | **53%** over those weeks (checklist: 45%) |
+| Best possible (knows the truth) | $448,536 | 100% |
+
+Lift's season is still being played on Groq's free tier; it resumes where it stopped each day.
+Full write-ups are on the [website](https://lift-experimentation-agent.onrender.com/season/).
+
+<table>
+<tr>
+<td width="50%"><img src="media/shot-season-dark.png" alt="Season chart: extra revenue by day for Lift, the checklist, ship-everything and the best possible"></td>
+<td width="50%"><img src="media/shot-benchmark-dark.png" alt="LiftBench results: Lift agent vs plain chat"></td>
+</tr>
+<tr>
+<td><img src="media/shot-home-light.png" alt="Lift home page in light mode"></td>
+<td><img src="media/shot-phones.png" alt="The site on a phone: home, a week of Lift's decisions, and the season chart"></td>
+</tr>
+</table>
+
+## How it works
+
+```mermaid
+flowchart LR
+    M["Language model<br/><i>plans</i>"] -->|tool calls| T["Tools<br/>health_check · compare_segments<br/>when_did_it_change · propose_test"]
+    T --> S["Stats engine<br/>power · z-test · Welch · SRM · BH"]
+    T --> D[("Data store<br/>DuckDB")]
+    D --- SIM["Simulator<br/>planted bugs, true effects"]
+    T -->|requests| RRules in code
+    R -->|only winners ship| STORE["The store"]
+```
+
+Each week Lift reads a **briefing** (what happened since last week, every running test's verdict, the untested
+backlog) and its own **notebook**. It runs a health check across the funnel, investigates anything unusual,
+stops finished tests, asks to ship winners and proposes new tests. Then it writes a report. Problems in the report
+go to engineering as tickets, and a week passes.
+
+**Every verdict runs the same checks, in order:**
+
+1. `broken_split`: the traffic split isn't what it should be (sample-ratio mismatch), so the result can't be trusted.
+2. `too_early`: the planned sample size hasn't been reached, however good it looks.
+3. `guardrail_fail`: revenue per visitor fell significantly, even if conversion rose.
+4. Only then `winner`, `loser` or `no_effect`.
+
+**Rules the model can't talk its way past:** only winners ship · one test per funnel step · tests that hurt
+conversion stop themselves · launches and ships can require your approval (`--approve ask`) · every filter is
+validated and parameterised before it reaches the database.
+
+## Quickstart
+
+```bash
+git clone https://github.com/muaz-32/lift-experimentation-agent
+cd lift-experimentation-agent
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest                                    # 102 tests
+```
+
+Put a model in `.env` (a free [Groq](https://console.groq.com) key is enough):
+
+```bash
+LLM_PROVIDER=groq
+LLM_MODEL=openai/gpt-oss-120b
+GROQ_API_KEY=your-key
+```
+
+Run a season and score it:
+
+```bash
+lift season new scenarios/season-shop.json stores/s1      # Lift runs it (add --policy checklist for the no-AI baseline)
+lift season run stores/s1                                 # plays the weeks; resumes after a rate limit
+lift season score stores/s1                               # extra revenue vs. the reference policies
+```
+
+### Models
+
+| `LLM_PROVIDER` | Key | Notes |
+|---|---|---|
+| `groq` | `GROQ_API_KEY` | Free tier; all published results |
+| `gemini` | `GEMINI_API_KEY` | Free tier available |
+| `openrouter` | `OPENROUTER_API_KEY` | Many models behind one key |
+| `ollama` | none | Local models |
+| `anthropic` | `ANTHROPIC_API_KEY` | Claude |
+| `openai-compatible` | `LLM_API_KEY` + `LLM_BASE_URL` | Any other compatible endpoint |
+
+`LLM_MAX_TOKENS` sets the reply budget (default 4,096, which fits Groq's free-tier limit of 8,000 tokens per request).
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `lift season new / run / score` | A 10-week autonomous season, scored in money |
+| `lift live new / session / status / approve / reject / advance / score` | A live store, one weekly session at a time, with your approvals |
+| `lift analyze` · `lift grade` | The read-only analyst, and grading its report against the hidden truth |
+| `lift bench generate / run / report` | LiftBench: agent vs. plain chat |
+| `lift simulate` · `funnel` · `experiments` · `decide` · `sample-size` | The data and stats layers by hand, no AI |
+
+Every command has `--help`. The [docs page](https://lift-experimentation-agent.onrender.com/docs/) has examples.
+
+## Project layout
+
+```
+src/lift/
+  sim/        traffic simulator: segments, weekday cycles, noise, bots, planted problems, true effects
+  data/       DuckDB data store and the queries behind the tools
+  stats/      sample size, z-test, Welch's t-test, SRM check, Benjamini-Hochberg, the verdict
+  analyst/    the read-only analyst: tools, agent loop, report parsing, grading
+  live/       the live store, weekly operator, tickets, seasons, and exact revenue scoring
+  bench/      LiftBench: store generator, chat baseline, runner and report
+  llm/        provider-neutral model backends (OpenAI-compatible and Anthropic)
+scenarios/    example stores with their hidden truth
+bench/        LiftBench results
+site/         the website (static, built from the real runs)
+tests/        102 tests, including statistical properties checked by simulation
+```
+
+## How it was built
+
+Lift was built in milestones, each one tested before the next. The details, including what went wrong and what
+changed because of it:
+
+<details>
+<summary><b>M5: a season, scored in money</b></summary>
 
 A **season** is ten weeks of a live store with Lift in charge. Each week Lift runs its session, problems it reports
 go to engineering, an approver answers its requests, and a week passes. By default the approver says yes to
@@ -40,7 +209,7 @@ revenue above doing nothing, next to reference points:
 | Nobody (do nothing) | $0 | 0% | |
 | Ship every idea untested | $127,557 | 28% | 0/2 |
 | **Checklist, no AI**: ship winners, stop the rest, test the next idea in backlog order, never look for problems | **$222,230** | **50%** | 0/2 |
-| Lift agent | being run | | |
+| **Lift agent** (5 of 10 weeks played so far) | $99,590 | 53% over those weeks (checklist: 45%) | 1/1 so far |
 | Oracle: ships every real gain the day it's suggested, problems fixed as they start | $448,536 | 100% | 2/2 |
 
 The checklist is a strong baseline, because the stats engine already does the hard part. For the AI to earn its
@@ -62,7 +231,10 @@ lift season run stores/season-agent                                        # res
 lift season score stores/season-checklist stores/season-agent              # the table above
 ```
 
-## M4: Lift runs experiments (with your approval)
+</details>
+
+<details>
+<summary><b>M4: Lift runs experiments (with your approval)</b></summary>
 
 A **live store** moves through time: it opens with two weeks of history, and each `advance` adds days of traffic.
 Each day is generated from its own seed, so launching a test on day 14 never changes days 0 to 13.
@@ -90,7 +262,10 @@ lift live advance stores/shop --days 7                  # a week passes
 lift live score stores/shop                             # afterwards: the hidden truth, and what shipping earned
 ```
 
-## M3: LiftBench, and "why not just ChatGPT?"
+</details>
+
+<details>
+<summary><b>M3: LiftBench, and &quot;why not just ChatGPT?&quot;</b></summary>
 
 `lift bench generate` builds a set of stores (12 by default) with varied planted problems: one segment, two segments
 combined, or everyone; at different funnel steps and start days, plus quiet stores where nothing is wrong. Each store
@@ -121,7 +296,7 @@ lift bench run --mode agent     # resumes where it stopped; stops cleanly at rat
 lift bench report               # writes bench/RESULTS.md
 ```
 
-### Results (free Groq `gpt-oss-120b`, 12 stores)
+#### Results (free Groq `gpt-oss-120b`, 12 stores)
 
 | | Agent (tools + stats engine) | Plain chat with a CSV export |
 |---|---|---|
@@ -147,7 +322,10 @@ stores that did finish, the early signal was clear: chat found 3 of 8 problems w
 14 experiment verdicts right; the agent found both of its problems and got all 3 verdicts right, with one false
 alarm.
 
-## M2: the AI analyst
+</details>
+
+<details>
+<summary><b>M2: the AI analyst</b></summary>
 
 The analyst gets read-only tools and a weekly task: find what's hurting sales and judge the experiments. It can't change anything, and it can't compute a statistic itself: every number comes from a tool.
 
@@ -165,7 +343,7 @@ The analyst gets read-only tools and a weekly task: find what's hurting sales an
 
 **Grading** compares the report with the hidden truth: was each planted problem found, with the exact segment and the right start day? Which reported problems were **duplicates** (the same root cause restated for a broader segment) and which were **false alarms** (invented)? Does each experiment verdict match the stats engine?
 
-### First real run (free Groq `gpt-oss-120b`, `mobile-safari-payment` store)
+#### First real run (free Groq `gpt-oss-120b`, `mobile-safari-payment` store)
 
 21 steps, about 4 minutes, 56k tokens. It found the planted problem **exactly** (mobile Safari payments, from day 10), judged the experiment correctly, and correctly filed "mobile always adds less to cart" as a normal pattern. Its one mistake: it also reported the same failure for "all mobile" and "all Safari", two **duplicates**. The grader now separates duplicates from false alarms, and the prompt now says to report each root cause once; measuring that change is part of M3.
 
@@ -176,7 +354,10 @@ lift grade reports/<run>/report.json scenarios/mobile-safari-payment.json data/m
 
 LLM settings come from `.env` (`LLM_PROVIDER`, `LLM_MODEL` and the provider's key, as in [bugfix-agent](https://github.com/muaz-32/bugfix-agent)); pass `--env-file` to use another file.
 
-## M1: data and statistics
+</details>
+
+<details>
+<summary><b>M1: simulator, data store and statistics</b></summary>
 
 | Part | What it does |
 |---|---|
@@ -184,14 +365,14 @@ LLM settings come from `.env` (`LLM_PROVIDER`, `LLM_MODEL` and the provider's ke
 | **Data store** (`lift.data`) | Writes the traffic to DuckDB (visits, funnel events, orders, experiment exposures) and answers the analyst's questions: the funnel, a step broken down by segment, an experiment's arms, revenue per visitor. Filters are validated and parameterised, so they're safe to hand to an AI |
 | **Stats engine** (`lift.stats`) | Sample size and duration, the two-proportion z-test with confidence intervals, Welch's t-test for revenue, the sample-ratio-mismatch check, Benjamini-Hochberg correction, and a verdict that applies them in the right order |
 
-### The verdict, in order
+#### The verdict, in order
 
 1. **Broken split?** If a 50/50 test didn't get a 50/50 split, something in assignment or tracking is broken and the result can't be trusted (`broken_split`).
 2. **Too early?** Before the planned sample size, nothing is decided, however good it looks (`too_early`).
 3. **Guardrails:** a variant that significantly lowers revenue per visitor (or another guardrail) is rejected even if conversion went up (`guardrail_fail`).
 4. Only then `winner`, `loser` or `no_effect`.
 
-### Proven by tests (74 passing across M1 and M2)
+#### Proven by tests (74 passing across M1 and M2)
 
 - Sample sizes match the textbook value (3,841 per arm for 10% → 12%), and simulating thousands of experiments at that size detects the effect 80% of the time, as promised.
 - The z-test equals scipy's chi-square test; confidence intervals cover the truth 95% of the time; A/A tests give 5% false positives.
@@ -200,26 +381,10 @@ LLM settings come from `.env` (`LLM_PROVIDER`, `LLM_MODEL` and the provider's ke
 - Every planted problem shows up in the data, only where it was planted, and the hidden truth never appears in the data store.
 - Each example scenario gets the verdict its hidden truth says it should.
 
-## Quick start
+</details>
 
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pytest
-```
-
-Simulate a store and analyse it by hand, the way the AI will in M2:
-
-```bash
-lift simulate scenarios/mobile-safari-payment.json
-lift funnel data/mobile-safari-payment.duckdb
-lift funnel data/mobile-safari-payment.duckdb --from payment --by browser --where device=mobile
-lift experiments data/mobile-safari-payment.duckdb
-lift decide data/mobile-safari-payment.duckdb product-photos
-lift sample-size --baseline 0.07 --min-effect 0.10 --daily 1500
-```
-
-## Example scenarios
+<details>
+<summary><b>Example scenarios</b></summary>
 
 | Scenario | Hidden truth | What a good analyst concludes |
 |---|---|---|
@@ -229,33 +394,36 @@ lift sample-size --baseline 0.07 --min-effect 0.10 --daily 1500
 | `broken-tracking` | The variant loses 6% of its tracking events | Don't trust it: `broken_split`, even though B looks worse |
 | `upsell-hurts-revenue` | A discount pop-up: +10% buyers, −18% order value | Not a winner: `guardrail_fail` on revenue per visitor |
 
+</details>
+
 ## Website
 
-`site/` is Lift's website: five prerendered pages (home, how it works, LiftBench, season results, docs) with
-structured data, a sitemap, `robots.txt` that welcomes search and AI crawlers, and `llms.txt` / `llms-full.txt`.
-Every page is complete HTML; JavaScript only adds the interactive chart, the theme toggle and the menu.
+`site/` is Lift's website: five prerendered pages with structured data, a sitemap, `robots.txt` that welcomes
+search and AI crawlers, and `llms.txt` / `llms-full.txt`. Every page is complete HTML; JavaScript only adds the
+interactive chart, the theme toggle and the menu. It deploys to Render from `render.yaml` on every push to `main`.
 
 ```bash
 python scripts/build_site_data.py     # real runs -> site/data.json (needs the season folders in stores/)
 python3 site/build.py                 # site/data.json -> site/dist/ (standard library only)
 python3 -m http.server 8766 --directory site/dist
-```
-
-**Deploy on Render:** New → Blueprint → this repository. `render.yaml` builds with `python3 site/build.py` and
-publishes `site/dist` on every push to `main`. Canonical URLs come from `SITE_URL`, else Render's
-`RENDER_EXTERNAL_URL`; set `SITE_URL` if you add a custom domain. The social image `site/static/og.png` is rendered
-from `site/og.html` with headless Chrome:
-
-```bash
-google-chrome --headless=new --hide-scrollbars --virtual-time-budget=8000 --window-size=1200,630 \
-  --screenshot=site/static/og.png "file://$PWD/site/og.html"
+node scripts/record_demo.mjs          # with the server running: media/lift-demo.gif and screenshots
 ```
 
 ## Roadmap
 
 - [x] **M1:** simulator, data store, stats engine, with no AI
-- [x] **M2:** read-only analyst: the agent diagnoses problems and writes a report, graded against the hidden truth
-- [x] **M3:** LiftBench: generated stores with planted problems and decision traps, plus a "plain chat with a CSV" comparison
+- [x] **M2:** read-only analyst that diagnoses problems, graded against the hidden truth
+- [x] **M3:** LiftBench, plus a "plain chat with a CSV" comparison
 - [x] **M4:** experiments: plan, launch with approval, monitor, decide, ship winners only
-- [x] **M5:** weekly autonomous loop with memory; a full simulated season, scored in money (agent season being run)
-- [x] **M6:** the website, generated from the real runs (see [Website](#website))
+- [x] **M5:** weekly autonomous loop with memory; a full simulated season, scored in money
+- [x] **M6:** the website, generated from the real runs
+- [ ] Finish the agent's season and publish the final score
+- [ ] Load real store data into the data store
+
+---
+
+<div align="center">
+
+Made by [Muazul Islam](https://github.com/muaz-32) · see also [bugfix-agent](https://github.com/muaz-32/bugfix-agent)
+
+</div>
