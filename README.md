@@ -119,7 +119,23 @@ lift bench run --mode agent     # resumes where it stopped; stops cleanly at rat
 lift bench report               # writes bench/RESULTS.md
 ```
 
-Results: [bench/RESULTS.md](bench/RESULTS.md) (being run).
+### Results (free Groq `gpt-oss-120b`, 12 stores)
+
+| | Agent (tools + stats engine) | Plain chat with a CSV export |
+|---|---|---|
+| Problems found | **9/9** | 3/9 |
+| ...with the exact segment | **7/9** | 1/9 |
+| ...with the right start day | **9/9** | 2/9 |
+| False alarms | **1** | 8 |
+| Experiment verdicts right | **16/16** | 10/16 |
+| Perfect stores | **7/12** | 0/12 |
+| Median tokens per store | 48k | 7k |
+
+Same model, same stores, same grader. Chat sees a summary and guesses: it misses most problems, invents eight, and
+gets 6 of 16 verdicts wrong (3 of them on two stores where it never produced a usable report). The agent costs about
+7x the tokens and is right far more often. Its remaining weakness is **duplicates** (6): after finding a bug it also
+reports it for a broader segment that only looks worse because it contains the broken one. Per-store results:
+[bench/RESULTS.md](bench/RESULTS.md).
 
 **A lesson from the first run:** on Groq's free tier a whole request (the prompt plus room for the reply) is
 capped at 8,000 tokens. With an 8,192-token reply budget, 4 of 12 chat requests and 3 of 7 agent runs failed at
