@@ -208,6 +208,94 @@ def cmd_bench(args) -> int:
     return 0
 
 
+def cmd_live(args) -> int:
+    from .live import LiveStore
+
+    if args.live_command == "new":
+        store = LiveStore.create(args.scenario, args.dir, start_day=args.start_day)
+        print(f"Live store {store.config.name!r} opened in {args.dir} at day {store.day} "
+              f"({store.day} days of history). Next: `lift live session {args.dir}`.")
+        return 0
+    store = LiveStore(args.dir)
+    if args.live_command == "status":
+        print(f"{store.config.name}: day {store.day}")
+        for e in store.experiments():
+            line = f"  {e.id} '{e.title}' on '{e.step}' from day {e.start_day}: {e.status}"
+            if e.start_day < store.day:
+                try:
+                    d = store.verdict(e.id)
+                    line += f", stats engine: {d.verdict.value} ({d.comparison.relative_lift:+.1%}, {d.progress:.0%} of plan)"
+                except ValueError as err:
+                    line += f" ({err})"
+            print(line)
+        pending = store.pending()
+        print("Waiting for your approval:" if pending else "Nothing waiting for approval.")
+        for r in pending:
+            print(f"  {r['id']}: {r['kind']} {r['target']}: {r['reason']}")
+        print("Recent activity:\n  " + "\n  ".join(store.state["log"][-6:]))
+        return 0
+    if args.live_command == "approve":
+        print(store.approve(args.request))
+        return 0
+    if args.live_command == "reject":
+        store.reject(args.request, args.why or "")
+        print(f"Rejected {args.request}.")
+        return 0
+    if args.live_command == "advance":
+        notes = store.advance(args.days)
+        print(f"Now day {store.day}.")
+        for n in notes:
+            print("  " + n)
+        return 0
+    if args.live_command == "score":
+        print(f"Hidden truth for {store.config.name} (Lift never sees this):")
+        tested = {e.idea_id: e for e in store.experiments()}
+        for i in store.config.ideas:
+            e = tested.get(i.id)
+            fate = f"{e.status} ({e.id})" if e else "not tested"
+            print(f"  {i.id:<18} real effect x{i.true_multiplier:.2f} conversion, x{i.revenue_multiplier:.2f} "
+                  f"order value: {fate}")
+        print(f"Shipped changes moved revenue per visitor by x{store.true_value_multiplier():.3f}.")
+        return 0
+
+    # session: run Lift's weekly operator session
+    import time
+
+    from dotenv import load_dotenv
+
+    from .analyst import to_markdown
+    from .live import run_session
+    from .llm import ConfigError, build_conversation_factory
+    if args.env_file.exists():
+        load_dotenv(args.env_file)
+    try:
+        factory, model_label = build_conversation_factory(args.provider, args.model)
+    except ConfigError as e:
+        raise ValueError(f"{e} (looked for settings in {args.env_file})") from None
+    print(f"Weekly session for {store.config.name}, day {store.day}, with {model_label}")
+
+    def on_step(step, text, calls):
+        for c in calls:
+            print(f"  {step:>2}. {c.name}({_short(c.arguments) if c.name != 'submit_report' else '…'})")
+
+    result = run_session(factory, store, max_steps=args.max_steps, on_step=on_step)
+    print(f"\nStatus: {result.status} after {result.steps} steps, {result.input_tokens + result.output_tokens:,} tokens.")
+    if result.error:
+        print(f"Error: {result.error[:300]}")
+    if result.report is not None:
+        out = args.dir / "sessions"
+        out.mkdir(exist_ok=True)
+        md = to_markdown(result.report, f"{store.config.name}, day {store.day}")
+        (out / f"day-{store.day:03d}-{time.strftime('%H%M%S')}.md").write_text(md)
+        print("\n" + md)
+    pending = LiveStore(args.dir).pending()
+    if pending:
+        print("Waiting for your approval (lift live approve DIR REQ / lift live reject DIR REQ):")
+        for r in pending:
+            print(f"  {r['id']}: {r['kind']} {r['target']}: {r['reason']}")
+    return 0 if result.report is not None else 1
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lift", description="Lift: an AI experimentation analyst (M1: data and stats).")
     sub = p.add_subparsers(dest="command", required=True)
@@ -282,6 +370,33 @@ def _parser() -> argparse.ArgumentParser:
     bp = bsub.add_parser("report", parents=[common], help="Write the results table.")
     bp.add_argument("--out", type=Path, default=Path("bench/RESULTS.md"))
     b.set_defaults(fn=cmd_bench)
+
+    lv = sub.add_parser("live", help="M4: a live store where Lift runs experiments with your approval.")
+    lsub = lv.add_subparsers(dest="live_command", required=True)
+    ln = lsub.add_parser("new", help="Open a live store from a scenario with an idea backlog.")
+    ln.add_argument("scenario", type=Path)
+    ln.add_argument("dir", type=Path)
+    ln.add_argument("--start-day", type=int, default=14, help="Days of history before Lift starts.")
+    for name, text in (("status", "Experiments, verdicts and what's waiting for you."),
+                       ("score", "Reveal the hidden truth: which ideas really worked.")):
+        lsub.add_parser(name, help=text).add_argument("dir", type=Path)
+    la = lsub.add_parser("approve", help="Approve a launch or ship request.")
+    la.add_argument("dir", type=Path)
+    la.add_argument("request")
+    lr = lsub.add_parser("reject", help="Reject a request.")
+    lr.add_argument("dir", type=Path)
+    lr.add_argument("request")
+    lr.add_argument("--why")
+    lad = lsub.add_parser("advance", help="Move time forward.")
+    lad.add_argument("dir", type=Path)
+    lad.add_argument("--days", type=int, default=7)
+    ls = lsub.add_parser("session", help="Run Lift's weekly session (it may ask for approvals).")
+    ls.add_argument("dir", type=Path)
+    ls.add_argument("--provider")
+    ls.add_argument("--model")
+    ls.add_argument("--max-steps", type=int, default=30)
+    ls.add_argument("--env-file", type=Path, default=Path(".env"))
+    lv.set_defaults(fn=cmd_live)
     return p
 
 
@@ -289,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         return args.fn(args)
-    except (ValueError, FileNotFoundError) as e:
+    except (ValueError, FileNotFoundError) as e:  # LiveError is a ValueError
         print(f"Error: {e}", file=sys.stderr)
         return 2
 

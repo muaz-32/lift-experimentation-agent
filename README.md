@@ -2,11 +2,39 @@
 
 **An AI experimentation analyst.** Every week it looks at a store's data, finds where customers drop off, runs safe A/B tests (with your approval), and reports what really worked, with correct statistics.
 
-> Status: **M2 done**: a read-only AI analyst investigates a store with tools and writes a report, graded against the scenario's hidden truth. M1 built the simulated store, the data store and the stats engine it relies on.
+> Status: **M4 done**: Lift plans, launches (with your approval), monitors and ships experiments in a live store. M3 benchmarks it against a plain chat model, M2 is the read-only analyst, and M1 is the simulator, data store and stats engine underneath.
 
 ## The core rule: the AI plans, code calculates
 
 Language models are bad at statistics. They'll call a winner from noise, stop a test the moment it looks good, or celebrate more orders while revenue falls. So in Lift the model decides *what to look at* and *what to try*, and a deterministic stats engine decides *what the numbers mean*. That engine is what M1 builds and tests.
+
+## M4: Lift runs experiments (with your approval)
+
+A **live store** moves through time: it opens with two weeks of history, and each `advance` adds days of traffic.
+Each day is generated from its own seed, so launching a test on day 14 never changes days 0 to 13.
+
+The store has a **backlog of ideas** (as a real team does) with **hidden true effects**: in `live-shop`, a simpler
+checkout and bigger photos really help, trust badges and a home-page banner do nothing, and a discount pop-up sells
+more but earns less. Lift sees only titles and notes; it has to test ideas to learn what works.
+
+Each weekly session, Lift reviews its experiments, stops losers, asks to ship winners, plans new tests from the
+backlog (the stats engine sizes them from recent traffic), and asks to launch them. **Rules enforced in code, not
+just the prompt:**
+
+- nothing launches and nothing ships until a human approves the request;
+- only a test the stats engine calls a **winner** can ship (the pop-up's "+19% orders" is refused: revenue per
+  visitor fell 11%);
+- one test per funnel step at a time;
+- a test whose variant is clearly hurting conversion is stopped automatically.
+
+```bash
+lift live new scenarios/live-shop.json stores/shop      # day 14, with history
+lift live session stores/shop                           # Lift's weekly session; it may ask for approvals
+lift live status stores/shop                            # experiments, verdicts, what's waiting for you
+lift live approve stores/shop req-1                     # or: lift live reject stores/shop req-1 --why "..."
+lift live advance stores/shop --days 7                  # a week passes
+lift live score stores/shop                             # afterwards: the hidden truth, and what shipping earned
+```
 
 ## M3: LiftBench, and "why not just ChatGPT?"
 
@@ -136,6 +164,6 @@ lift sample-size --baseline 0.07 --min-effect 0.10 --daily 1500
 - [x] **M1:** simulator, data store, stats engine, with no AI
 - [x] **M2:** read-only analyst: the agent diagnoses problems and writes a report, graded against the hidden truth
 - [x] **M3:** LiftBench: generated stores with planted problems and decision traps, plus a "plain chat with a CSV" comparison
-- [ ] **M4:** experiments: plan, build the variant, launch with approval, monitor, decide
+- [x] **M4:** experiments: plan, launch with approval, monitor, decide, ship winners only
 - [ ] **M5:** weekly autonomous loop with memory; a full simulated season, scored
 - [ ] **M6:** project page, live demo, write-up

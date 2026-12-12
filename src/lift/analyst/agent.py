@@ -71,10 +71,16 @@ def run_analyst(
     *,
     max_steps: int = 30,
     on_step: Callable[[int, str, list], None] | None = None,
+    tools=None,
+    specs=None,
+    system: str = SYSTEM_PROMPT,
+    task: str = TASK,
 ) -> AnalystResult:
-    tools = AnalystTools(con)
-    conv = new_conversation(SYSTEM_PROMPT, TOOL_SPECS)
-    conv.add_user_message(TASK)
+    """Run the tool loop until the model submits a valid report. The defaults are the M2
+    read-only analyst; M4's operator passes its own tools, tool specs, prompt and task."""
+    tools = tools or AnalystTools(con)
+    conv = new_conversation(system, specs or TOOL_SPECS)
+    conv.add_user_message(task)
     started = time.monotonic()
     trajectory: list[dict[str, Any]] = []
     tokens_in = tokens_out = idle = step = 0

@@ -29,6 +29,8 @@ def simulate(config: StoreConfig, seed: int | None = None) -> SimResult:
     next_id = 1
 
     for day in range(config.days):
+        if config.per_day_rng:
+            rng = np.random.default_rng([config.seed if seed is None else seed, day])
         today = start + timedelta(days=day)
         n = int(rng.poisson(config.daily_sessions * config.weekday_factors[today.weekday()]))
         if n == 0:
@@ -45,11 +47,12 @@ def simulate(config: StoreConfig, seed: int | None = None) -> SimResult:
         # Chance of moving on from each step, for each visitor.
         noise = np.clip(rng.normal(1.0, config.daily_noise, len(TRANSITIONS)), 0.5, 1.5)
         probs = np.tile([config.base_rates[s] * noise[i] for i, s in enumerate(TRANSITIONS)], (n, 1))
+        revenue_factor = np.ones(n)
         for effect in effects:
             if effect.active(day):
-                probs[effect.matches(segments, n), transition_index(effect.step)] *= effect.multiplier
-
-        revenue_factor = np.ones(n)
+                mask = effect.matches(segments, n)
+                probs[mask, transition_index(effect.step)] *= effect.multiplier
+                revenue_factor[mask] *= effect.revenue_multiplier
         arms = {}
         for exp in config.experiments:
             if not exp.active(day):

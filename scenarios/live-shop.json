@@ -1,0 +1,19 @@
+{
+  "name": "live-shop",
+  "description": "A store with a backlog of ideas to test. Hidden truth: simpler checkout and bigger photos really help; trust badges and the homepage banner do nothing; the discount pop-up sells more but earns less.",
+  "days": 90,
+  "daily_sessions": 4000,
+  "seed": 41,
+  "ideas": [
+    {"id": "simple-checkout", "title": "Simplify the checkout form", "step": "checkout",
+     "notes": "Cut the form from 11 fields to 6.", "true_multiplier": 1.15},
+    {"id": "bigger-photos", "title": "Bigger product photos with zoom", "step": "product",
+     "notes": "Customers ask for close-ups.", "true_multiplier": 1.10},
+    {"id": "trust-badges", "title": "Security badges next to the payment button", "step": "payment",
+     "notes": "Competitors show them.", "true_multiplier": 1.0},
+    {"id": "discount-popup", "title": "10% discount pop-up on the cart page", "step": "cart",
+     "notes": "Marketing wants more orders.", "true_multiplier": 1.12, "revenue_multiplier": 0.78},
+    {"id": "home-banner", "title": "Free-shipping banner on the home page", "step": "home",
+     "notes": "Free shipping over 50.", "true_multiplier": 1.0}
+  ]
+}

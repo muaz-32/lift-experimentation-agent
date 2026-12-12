@@ -66,6 +66,7 @@ class Effect:
     start_day: int = 0
     end_day: int | None = None
     label: str = ""
+    revenue_multiplier: float = 1.0  # effect on order value for matching visitors (e.g. a shipped discount)
 
     def __post_init__(self) -> None:
         transition_index(self.step)
@@ -102,6 +103,21 @@ class Experiment:
 
     def active(self, day: int) -> bool:
         return day >= self.start_day and (self.end_day is None or day <= self.end_day)
+
+
+@dataclass
+class Idea:
+    """A change the team could make, from the store's backlog. Its real effect is hidden:
+    the analyst only sees the title and notes, and has to test it to find out."""
+    id: str
+    title: str
+    step: str                      # the step the change affects (visitors leaving it)
+    notes: str = ""
+    true_multiplier: float = 1.0   # hidden: real effect on moving on from `step`
+    revenue_multiplier: float = 1.0  # hidden: real effect on order value
+
+    def __post_init__(self) -> None:
+        transition_index(self.step)
 
 
 def default_dimensions() -> list[Dimension]:
@@ -143,10 +159,14 @@ class StoreConfig:
     segment_effects: list[Effect] = field(default_factory=default_segment_effects)
     planted: list[Effect] = field(default_factory=list)
     experiments: list[Experiment] = field(default_factory=list)
+    ideas: list[Idea] = field(default_factory=list)
     bot_share: float = 0.03         # bots land on the home page and never go further
     order_value_median: float = 35.0
     order_value_sigma: float = 0.6
     seed: int = 1
+    # Seed each day separately, so adding a change on day N leaves days before N untouched.
+    # Live stores need this; the M1-M3 scenarios keep the original single stream.
+    per_day_rng: bool = False
 
     def __post_init__(self) -> None:
         if set(self.base_rates) != set(TRANSITIONS):
@@ -167,6 +187,8 @@ class StoreConfig:
                 data[key] = [Effect(**e) for e in data[key]]
         if "experiments" in data:
             data["experiments"] = [Experiment(**e) for e in data["experiments"]]
+        if "ideas" in data:
+            data["ideas"] = [Idea(**i) for i in data["ideas"]]
         if "base_rates" in data:
             data["base_rates"] = {**default_base_rates(), **data["base_rates"]}
         return cls(**data)
