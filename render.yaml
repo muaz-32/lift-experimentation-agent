@@ -1,0 +1,38 @@
+# Render Blueprint for the Lift website (a static site; no server).
+# New > Blueprint in the Render dashboard, pick this repository, and it deploys on every push to main.
+# The build needs only Python's standard library: it turns site/data.json into HTML in site/dist.
+# Canonical URLs use SITE_URL if set, else Render's RENDER_EXTERNAL_URL, else the default in site/build.py.
+# Using a custom domain? Add SITE_URL (e.g. https://lift.example.com) under Environment in the dashboard.
+services:
+  - type: web
+    name: lift-experimentation-agent
+    runtime: static
+    buildCommand: python3 site/build.py
+    staticPublishPath: site/dist
+    pullRequestPreviewsEnabled: false
+    buildFilter:
+      paths:
+        - site/**
+        - render.yaml
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=()
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /*.html
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+      - path: /llms*.txt
+        name: Content-Type
+        value: text/plain; charset=utf-8

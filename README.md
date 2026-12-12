@@ -229,6 +229,28 @@ lift sample-size --baseline 0.07 --min-effect 0.10 --daily 1500
 | `broken-tracking` | The variant loses 6% of its tracking events | Don't trust it: `broken_split`, even though B looks worse |
 | `upsell-hurts-revenue` | A discount pop-up: +10% buyers, −18% order value | Not a winner: `guardrail_fail` on revenue per visitor |
 
+## Website
+
+`site/` is Lift's website: five prerendered pages (home, how it works, LiftBench, season results, docs) with
+structured data, a sitemap, `robots.txt` that welcomes search and AI crawlers, and `llms.txt` / `llms-full.txt`.
+Every page is complete HTML; JavaScript only adds the interactive chart, the theme toggle and the menu.
+
+```bash
+python scripts/build_site_data.py     # real runs -> site/data.json (needs the season folders in stores/)
+python3 site/build.py                 # site/data.json -> site/dist/ (standard library only)
+python3 -m http.server 8766 --directory site/dist
+```
+
+**Deploy on Render:** New → Blueprint → this repository. `render.yaml` builds with `python3 site/build.py` and
+publishes `site/dist` on every push to `main`. Canonical URLs come from `SITE_URL`, else Render's
+`RENDER_EXTERNAL_URL`; set `SITE_URL` if you add a custom domain. The social image `site/static/og.png` is rendered
+from `site/og.html` with headless Chrome:
+
+```bash
+google-chrome --headless=new --hide-scrollbars --virtual-time-budget=8000 --window-size=1200,630 \
+  --screenshot=site/static/og.png "file://$PWD/site/og.html"
+```
+
 ## Roadmap
 
 - [x] **M1:** simulator, data store, stats engine, with no AI
@@ -236,4 +258,4 @@ lift sample-size --baseline 0.07 --min-effect 0.10 --daily 1500
 - [x] **M3:** LiftBench: generated stores with planted problems and decision traps, plus a "plain chat with a CSV" comparison
 - [x] **M4:** experiments: plan, launch with approval, monitor, decide, ship winners only
 - [x] **M5:** weekly autonomous loop with memory; a full simulated season, scored in money (agent season being run)
-- [x] **M6:** [project page](https://muaz-32.github.io/lift-experimentation-agent/), generated from the real runs by `scripts/build_site_data.py`
+- [x] **M6:** the website, generated from the real runs (see [Website](#website))
