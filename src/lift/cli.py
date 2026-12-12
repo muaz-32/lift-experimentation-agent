@@ -168,6 +168,46 @@ def cmd_grade(args) -> int:
     return 0
 
 
+def cmd_bench(args) -> int:
+    from .bench import generate as gen
+    from .bench.runner import run_bench, summarize, write_report
+
+    folder = args.scenarios
+    if args.bench_command == "generate":
+        paths = gen.write(gen.generate(args.count, args.seed), folder)
+        print(f"Wrote {len(paths)} stores to {folder} (each checked: problems findable, traps give their verdict).")
+        return 0
+    scenarios = sorted(folder.glob("*.json"))
+    if args.only:
+        wanted = set(args.only.split(","))
+        scenarios = [s for s in scenarios if s.stem in wanted]
+    if not scenarios:
+        raise ValueError(f"no scenarios in {folder}; run `lift bench generate` first")
+    if args.bench_command == "report":
+        print(write_report(args.results_dir, scenarios, args.out))
+        return 0
+
+    from dotenv import load_dotenv
+
+    from .llm import ConfigError, build_conversation_factory
+    if args.env_file.exists():
+        load_dotenv(args.env_file)
+    try:
+        factory, model_label = build_conversation_factory(args.provider, args.model)
+    except ConfigError as e:
+        raise ValueError(f"{e} (looked for settings in {args.env_file})") from None
+    print(f"LiftBench: {len(scenarios)} stores, mode {args.mode}, model {model_label}")
+    path = run_bench(scenarios, mode=args.mode, factory=factory, model_label=model_label,
+                     results_dir=args.results_dir, data_dir=args.data_dir, runs_dir=args.runs_dir,
+                     max_steps=args.max_steps, rerun=args.rerun)
+    import json
+    s = summarize(json.loads(path.read_text()), [x.stem for x in scenarios])
+    print(f"\nFound {s['found']}/{s['planted']} problems, {s['false_alarms']} false alarms, {s['duplicates']} "
+          f"duplicates, {s['experiments_correct']}/{s['experiments']} verdicts right, "
+          f"{s['perfect']}/{s['stores']} perfect stores. Results: {path}")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lift", description="Lift: an AI experimentation analyst (M1: data and stats).")
     sub = p.add_subparsers(dest="command", required=True)
@@ -220,6 +260,28 @@ def _parser() -> argparse.ArgumentParser:
     g.add_argument("scenario", type=Path)
     g.add_argument("db", type=Path)
     g.set_defaults(fn=cmd_grade)
+
+    b = sub.add_parser("bench", help="LiftBench: generate stores, run analysts on them, compare.")
+    bsub = b.add_subparsers(dest="bench_command", required=True)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--scenarios", type=Path, default=Path("bench/scenarios"))
+    common.add_argument("--only", help="Comma-separated store names.")
+    common.add_argument("--results-dir", type=Path, default=Path("bench/results"))
+    bg = bsub.add_parser("generate", parents=[common], help="Generate benchmark stores.")
+    bg.add_argument("--count", type=int, default=12)
+    bg.add_argument("--seed", type=int, default=1)
+    br = bsub.add_parser("run", parents=[common], help="Run an analyst on every store (resumes if stopped).")
+    br.add_argument("--mode", choices=["agent", "chat"], default="agent")
+    br.add_argument("--provider")
+    br.add_argument("--model")
+    br.add_argument("--max-steps", type=int, default=30)
+    br.add_argument("--rerun", action="store_true")
+    br.add_argument("--env-file", type=Path, default=Path(".env"))
+    br.add_argument("--data-dir", type=Path, default=Path("data/bench"))
+    br.add_argument("--runs-dir", type=Path, default=Path("reports/bench"))
+    bp = bsub.add_parser("report", parents=[common], help="Write the results table.")
+    bp.add_argument("--out", type=Path, default=Path("bench/RESULTS.md"))
+    b.set_defaults(fn=cmd_bench)
     return p
 
 

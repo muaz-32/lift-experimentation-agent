@@ -41,7 +41,7 @@ Rules:
 TASK = "Review this store's data and submit your weekly report."
 NUDGE = "You replied without calling a tool. Continue with the tools, and finish with `submit_report`."
 MAX_IDLE = 3
-TRIM_KEEP = 4  # older tool outputs get shortened, to stay within small request limits
+TRIM_KEEP = 3  # older tool outputs get shortened, to stay within small request limits
 
 CONTEXT_LIMIT_PHRASES = ("request too large", "context_length_exceeded", "maximum context length",
                          "prompt is too long")

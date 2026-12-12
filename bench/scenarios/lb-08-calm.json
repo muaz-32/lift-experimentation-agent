@@ -1,0 +1,17 @@
+{
+  "name": "lb-08-calm",
+  "description": "nothing wrong; experiments: exp-1 = broken (a tracking bug: the result can't be trusted)",
+  "days": 28,
+  "daily_sessions": 4000,
+  "seed": 6140,
+  "planted": [],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "cart",
+      "true_multiplier": 1.0,
+      "description": "Trust badges",
+      "logging_loss_b": 0.08
+    }
+  ]
+}

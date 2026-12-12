@@ -1,0 +1,17 @@
+{
+  "name": "lb-04-calm",
+  "description": "nothing wrong; experiments: exp-1 = guardrail (more orders but less money)",
+  "days": 28,
+  "daily_sessions": 3000,
+  "seed": 8124,
+  "planted": [],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "cart",
+      "true_multiplier": 1.12,
+      "description": "Bigger call-to-action button",
+      "revenue_multiplier": 0.78
+    }
+  ]
+}

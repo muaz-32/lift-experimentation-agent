@@ -1,0 +1,33 @@
+{
+  "name": "lb-03-global",
+  "description": "'product' got worse for everyone from day 20; experiments: exp-1 = broken (a tracking bug: the result can't be trusted), exp-2 = late (started recently: not enough data to decide)",
+  "days": 28,
+  "daily_sessions": 3000,
+  "seed": 476,
+  "planted": [
+    {
+      "step": "product",
+      "multiplier": 0.68,
+      "where": {},
+      "start_day": 20,
+      "label": "'product' got worse for everyone from day 20"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "product",
+      "true_multiplier": 1.0,
+      "description": "New page layout",
+      "logging_loss_b": 0.09
+    },
+    {
+      "id": "exp-2",
+      "step": "product",
+      "true_multiplier": 1.1,
+      "description": "Customer reviews block",
+      "start_day": 25,
+      "traffic_share": 0.5
+    }
+  ]
+}

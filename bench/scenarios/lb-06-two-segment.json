@@ -1,0 +1,34 @@
+{
+  "name": "lb-06-two-segment",
+  "description": "'cart' got worse for device=mobile, browser=chrome from day 16; experiments: exp-1 = winner (a real improvement), exp-2 = broken (a tracking bug: the result can't be trusted)",
+  "days": 28,
+  "daily_sessions": 4000,
+  "seed": 8182,
+  "planted": [
+    {
+      "step": "cart",
+      "multiplier": 0.64,
+      "where": {
+        "device": "mobile",
+        "browser": "chrome"
+      },
+      "start_day": 16,
+      "label": "'cart' got worse for device=mobile, browser=chrome from day 16"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "checkout",
+      "true_multiplier": 1.2,
+      "description": "Customer reviews block"
+    },
+    {
+      "id": "exp-2",
+      "step": "checkout",
+      "true_multiplier": 1.0,
+      "description": "Bigger call-to-action button",
+      "logging_loss_b": 0.08
+    }
+  ]
+}

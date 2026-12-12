@@ -1,0 +1,26 @@
+{
+  "name": "lb-01-segment",
+  "description": "'cart' got worse for device=mobile from day 15; experiments: exp-1 = winner (a real improvement)",
+  "days": 28,
+  "daily_sessions": 2500,
+  "seed": 1538,
+  "planted": [
+    {
+      "step": "cart",
+      "multiplier": 0.48,
+      "where": {
+        "device": "mobile"
+      },
+      "start_day": 15,
+      "label": "'cart' got worse for device=mobile from day 15"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "cart",
+      "true_multiplier": 1.22,
+      "description": "New colour scheme"
+    }
+  ]
+}

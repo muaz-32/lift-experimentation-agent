@@ -1,0 +1,27 @@
+{
+  "name": "lb-02-two-segment",
+  "description": "'payment' got worse for device=mobile, browser=safari from day 6; experiments: exp-1 = null (an A/A-like test: calling a winner is a false positive)",
+  "days": 28,
+  "daily_sessions": 3000,
+  "seed": 3749,
+  "planted": [
+    {
+      "step": "payment",
+      "multiplier": 0.6,
+      "where": {
+        "device": "mobile",
+        "browser": "safari"
+      },
+      "start_day": 6,
+      "label": "'payment' got worse for device=mobile, browser=safari from day 6"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "product",
+      "true_multiplier": 1.0,
+      "description": "New colour scheme"
+    }
+  ]
+}

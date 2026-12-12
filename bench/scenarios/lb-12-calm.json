@@ -1,0 +1,23 @@
+{
+  "name": "lb-12-calm",
+  "description": "nothing wrong; experiments: exp-1 = null (an A/A-like test: calling a winner is a false positive), exp-2 = guardrail (more orders but less money)",
+  "days": 28,
+  "daily_sessions": 4000,
+  "seed": 8397,
+  "planted": [],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "checkout",
+      "true_multiplier": 1.0,
+      "description": "New page layout"
+    },
+    {
+      "id": "exp-2",
+      "step": "cart",
+      "true_multiplier": 1.12,
+      "description": "Customer reviews block",
+      "revenue_multiplier": 0.78
+    }
+  ]
+}

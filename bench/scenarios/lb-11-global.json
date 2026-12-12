@@ -1,0 +1,24 @@
+{
+  "name": "lb-11-global",
+  "description": "'cart' got worse for everyone from day 12; experiments: exp-1 = winner (a real improvement)",
+  "days": 28,
+  "daily_sessions": 3000,
+  "seed": 8979,
+  "planted": [
+    {
+      "step": "cart",
+      "multiplier": 0.71,
+      "where": {},
+      "start_day": 12,
+      "label": "'cart' got worse for everyone from day 12"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "checkout",
+      "true_multiplier": 1.2,
+      "description": "Shorter page copy"
+    }
+  ]
+}

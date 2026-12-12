@@ -1,0 +1,33 @@
+{
+  "name": "lb-09-segment",
+  "description": "'product' got worse for device=desktop from day 13; experiments: exp-1 = guardrail (more orders but less money), exp-2 = winner (a real improvement)",
+  "days": 28,
+  "daily_sessions": 3000,
+  "seed": 713,
+  "planted": [
+    {
+      "step": "product",
+      "multiplier": 0.58,
+      "where": {
+        "device": "desktop"
+      },
+      "start_day": 13,
+      "label": "'product' got worse for device=desktop from day 13"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "cart",
+      "true_multiplier": 1.12,
+      "description": "Customer reviews block",
+      "revenue_multiplier": 0.78
+    },
+    {
+      "id": "exp-2",
+      "step": "cart",
+      "true_multiplier": 1.22,
+      "description": "New colour scheme"
+    }
+  ]
+}

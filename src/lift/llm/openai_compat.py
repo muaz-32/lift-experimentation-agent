@@ -165,8 +165,8 @@ class OpenAICompatConversation(Conversation):
             output_tokens=(usage.completion_tokens or 0) if usage else 0,
         )
 
-    TRIM_OVER_CHARS = 800  # outputs longer than this get shortened once they're old
-    TRIM_KEEP_CHARS = 300
+    TRIM_OVER_CHARS = 600  # outputs longer than this get shortened once they're old
+    TRIM_KEEP_CHARS = 240
 
     def compact(self, keep_last: int) -> None:
         """Every request re-sends the whole history, so long old outputs (whole files,

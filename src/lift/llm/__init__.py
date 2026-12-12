@@ -75,7 +75,12 @@ def build_conversation_factory(
 
     from .openai_compat import OpenAICompatConversation
 
+    # Some free tiers cap a whole request (prompt + room for the reply) at ~8,000 tokens,
+    # so the reply budget is modest by default.
+    max_tokens = int(os.getenv("LLM_MAX_TOKENS", "4096"))
+
     def make_compat(system: str, tools: list[ToolSpec]) -> Conversation:
-        return OpenAICompatConversation(system, tools, model=model, base_url=base_url, api_key=api_key)
+        return OpenAICompatConversation(system, tools, model=model, base_url=base_url, api_key=api_key,
+                                        max_tokens=max_tokens)
 
     return make_compat, f"{provider}/{model}"

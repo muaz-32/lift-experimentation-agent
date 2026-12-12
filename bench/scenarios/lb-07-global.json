@@ -1,0 +1,24 @@
+{
+  "name": "lb-07-global",
+  "description": "'payment' got worse for everyone from day 15; experiments: exp-1 = null (an A/A-like test: calling a winner is a false positive)",
+  "days": 28,
+  "daily_sessions": 4000,
+  "seed": 6624,
+  "planted": [
+    {
+      "step": "payment",
+      "multiplier": 0.77,
+      "where": {},
+      "start_day": 15,
+      "label": "'payment' got worse for everyone from day 15"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "cart",
+      "true_multiplier": 1.0,
+      "description": "Bigger call-to-action button"
+    }
+  ]
+}

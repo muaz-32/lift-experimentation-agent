@@ -1,0 +1,28 @@
+{
+  "name": "lb-05-segment",
+  "description": "'cart' got worse for browser=chrome from day 11; experiments: exp-1 = late (started recently: not enough data to decide)",
+  "days": 28,
+  "daily_sessions": 4000,
+  "seed": 1639,
+  "planted": [
+    {
+      "step": "cart",
+      "multiplier": 0.64,
+      "where": {
+        "browser": "chrome"
+      },
+      "start_day": 11,
+      "label": "'cart' got worse for browser=chrome from day 11"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "exp-1",
+      "step": "cart",
+      "true_multiplier": 1.06,
+      "description": "New page layout",
+      "start_day": 25,
+      "traffic_share": 0.5
+    }
+  ]
+}

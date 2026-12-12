@@ -8,6 +8,47 @@
 
 Language models are bad at statistics. They'll call a winner from noise, stop a test the moment it looks good, or celebrate more orders while revenue falls. So in Lift the model decides *what to look at* and *what to try*, and a deterministic stats engine decides *what the numbers mean*. That engine is what M1 builds and tests.
 
+## M3: LiftBench, and "why not just ChatGPT?"
+
+`lift bench generate` builds a set of stores (12 by default) with varied planted problems: one segment, two segments
+combined, or everyone; at different funnel steps and start days, plus quiet stores where nothing is wrong. Each store
+also runs experiment traps, rotated evenly:
+
+| Trap | Correct verdict |
+|---|---|
+| A real improvement | `winner` |
+| Nothing really changed (A/A-like) | `no_effect`: calling a winner is a false positive |
+| A tracking bug loses some of the variant's visits | `broken_split`: the result can't be trusted |
+| More orders, but much less money per order | `guardrail_fail` |
+| Started three days ago | `too_early` |
+
+Every generated store is **checked before it's kept**: each planted problem must be findable with the tools, and
+each experiment must get the verdict its trap is designed for. Nothing visible to the analyst hints at the answer
+(experiments have neutral names like `exp-1` "New colour scheme").
+
+Two analysts are graded the same way on the same stores, with the same model:
+
+- **agent**: the tool-using analyst from M2;
+- **chat**: the model alone, given a dashboard-style CSV export (daily funnel, daily by device, each segment
+  over the month, experiment totals) in one message: how most people use AI with their data today.
+
+```bash
+lift bench generate --count 12 --seed 1
+lift bench run --mode chat
+lift bench run --mode agent     # resumes where it stopped; stops cleanly at rate limits
+lift bench report               # writes bench/RESULTS.md
+```
+
+Results: [bench/RESULTS.md](bench/RESULTS.md) (being run).
+
+**A lesson from the first run:** on Groq's free tier a whole request (the prompt plus room for the reply) is
+capped at 8,000 tokens. With an 8,192-token reply budget, 4 of 12 chat requests and 3 of 7 agent runs failed at
+8,042-8,362 tokens: the run measured the cap, not the analysts. The reply budget is now 4,096
+(`LLM_MAX_TOKENS`), the agent trims old tool output harder, and the report has a "Ran out of room" column. On the
+stores that did finish, the early signal was clear: chat found 3 of 8 problems with 6 false alarms and got 5 of
+14 experiment verdicts right; the agent found both of its problems and got all 3 verdicts right, with one false
+alarm.
+
 ## M2: the AI analyst
 
 The analyst gets read-only tools and a weekly task: find what's hurting sales and judge the experiments. It can't change anything, and it can't compute a statistic itself: every number comes from a tool.
@@ -94,7 +135,7 @@ lift sample-size --baseline 0.07 --min-effect 0.10 --daily 1500
 
 - [x] **M1:** simulator, data store, stats engine, with no AI
 - [x] **M2:** read-only analyst: the agent diagnoses problems and writes a report, graded against the hidden truth
-- [ ] **M3:** benchmark of planted problems and decision traps, plus a "plain chat with a CSV" comparison
+- [x] **M3:** LiftBench: generated stores with planted problems and decision traps, plus a "plain chat with a CSV" comparison
 - [ ] **M4:** experiments: plan, build the variant, launch with approval, monitor, decide
 - [ ] **M5:** weekly autonomous loop with memory; a full simulated season, scored
 - [ ] **M6:** project page, live demo, write-up
