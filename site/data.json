@@ -558,11 +558,12 @@
     ]
    }
   ],
-  "notebook": ""
+  "notebook": "",
+  "corrections": []
  },
  "agent": {
   "policy": "agent",
-  "weeks_done": 5,
+  "weeks_done": 10,
   "weeks": 10,
   "series": [
    364,
@@ -599,30 +600,73 @@
    83155,
    89528,
    94760,
-   99590
+   99590,
+   106249,
+   112908,
+   119566,
+   125831,
+   131903,
+   136889,
+   141492,
+   147160,
+   152829,
+   158498,
+   164054,
+   169440,
+   173861,
+   177943,
+   183994,
+   190046,
+   196097,
+   202028,
+   207777,
+   212497,
+   216854,
+   222905,
+   228957,
+   235008,
+   240939,
+   246688,
+   251408,
+   255765,
+   261816,
+   267868,
+   273919,
+   279850,
+   285598,
+   290319,
+   294676
   ],
-  "value": 99590,
+  "value": 294676,
   "problems": [
    {
     "label": "payment fails for some Safari users from day 30",
     "start_day": 30,
     "reported_day": 35,
     "days_to_report": 5
+   },
+   {
+    "label": "cart page broken for German visitors from day 52",
+    "start_day": 52,
+    "reported_day": null,
+    "days_to_report": null
    }
   ],
   "false_alarms": 1,
-  "tokens": 134939,
+  "tokens": 219245,
   "fate": {
    "home-banner": "stopped",
    "bigger-photos": "shipped",
    "discount-popup": "stopped",
    "simple-checkout": "shipped",
    "trust-badges": "stopped",
-   "search-autocomplete": "running",
+   "search-autocomplete": "shipped",
    "guest-checkout": "shipped",
    "wallet-pay": "shipped",
    "star-ratings": "stopped",
-   "address-autofill": "running"
+   "address-autofill": "shipped",
+   "countdown-timer": "stopped",
+   "bundle-discount": "shipped"
   },
   "weeks_log": [
    {
@@ -763,9 +807,72 @@
       "detail": ""
      }
     ]
+   },
+   {
+    "week": 6,
+    "events": [
+     {
+      "day": 49,
+      "kind": "stop",
+      "subject": "Average star rating under the product title",
+      "detail": "No effect detected; lift 0.9% not significant (p=0.744)"
+     },
+     {
+      "day": 49,
+      "kind": "ship",
+      "subject": "Autocomplete in the home page search box",
+      "detail": ""
+     },
+     {
+      "day": 49,
+      "kind": "ship",
+      "subject": "Fill the address in from the postcode",
+      "detail": ""
+     },
+     {
+      "day": 49,
+      "kind": "launch",
+      "subject": "'Offer ends in 10 minutes' timer on product pages",
+      "detail": ""
+     },
+     {
+      "day": 49,
+      "kind": "launch",
+      "subject": "Buy two, get 15% off, shown in the cart",
+      "detail": ""
+     }
+    ]
+   },
+   {
+    "week": 7,
+    "events": [
+     {
+      "day": 56,
+      "kind": "ship",
+      "subject": "Buy two, get 15% off, shown in the cart",
+      "detail": ""
+     }
+    ]
+   },
+   {
+    "week": 8,
+    "events": [
+     {
+      "day": 63,
+      "kind": "stop",
+      "subject": "'Offer ends in 10 minutes' timer on product pages",
+      "detail": "No significant effect; -1.2% change, p=0.617, and test reached 175% of planned sample without significance."
+     }
+    ]
    }
   ],
-  "notebook": "Lessons: Shipping exp-7 (guest checkout) will boost cart conversion; exp-6 (search autocomplete) still early but promising (+9.8%). Exp-9 (star rating) early, keep running. No guardrail issues detected. Running tests: exp-6 (home autocomplete), exp-9 (product star rating), exp-7 (cart guest checkout) pending ship. New tests launched: plan-11 address\u2011autofill on checkout (fast 4\u2011day detection) and plan-12 bundle\u2011discount on cart (\u22487\u2011day detection). Next steps: monitor exp-6 and exp-9 until sufficient data, ship exp-7 promptly, and watch new tests for early signals."
+  "notebook": "Lessons:\n- Shipping winners early captures revenue: exp-6 (+10.7% home) and exp-10 (+4.9% checkout) already shipped.\n- Recent shipped changes (exp-7 guest checkout, exp-8 wallet\u2011pay) caused real lifts: cart conversion rose +12.8% from day 43, payment conversion rose +14.7% from day 36. No guardrail issues.\nRunning tests:\n- exp-11 \"Offer ends in 10\u202fmin\" timer on product pages (product). Verdict: too_early. Keep running; needs full 7,999 visitors per arm.\n- exp-12 \"Buy two, get 15% off\" in cart (cart). Verdict: winner (+6.6%, p=0.010). Requested shipping.\nNo untested ideas remain; backlog empty.\nNext steps:\n1. Ship exp-12 now to capture remaining 28 days.\n2. Continue monitoring health; no new problems detected.\n3. No new tests to launch this week.",
+  "corrections": [
+   {
+    "found": "2026-12-13",
+    "text": "A bug in the store, found after this season: it accepted a request to ship a change that was already live. Lift asked to ship the bundle discount again on days 63 and 77, and the store applied it three times on top of itself. The store now refuses a repeat ship (covered by a test), and this season's record was corrected to match: the two repeat requests count as refused. Uncorrected, the season scored $260,658 (58% of the best possible). Lift's sessions in weeks 9 and 10 saw traffic from the uncorrected store."
+   }
+  ]
  },
  "bench": {
   "agent": {

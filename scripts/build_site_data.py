@@ -92,6 +92,7 @@ def season_data(season: Season) -> dict:
         "false_alarms": score["false_alarms"], "tokens": score["tokens"],
         "fate": fate, "weeks_log": [{"week": w, "events": weeks[w]} for w in sorted(weeks)],
         "notebook": st.get("notebook", ""),
+        "corrections": st.get("corrections", []),
     }
 
 

@@ -654,7 +654,7 @@ def season() -> str:
             elif b["start_day"] >= reached:
                 cells += f'<td><span class="verdict none">{icon("none")}Not happened yet</span></td>'
             else:
-                cells += f'<td><span class="verdict bad">{icon("bad")}{"Never looks" if s is CHECK else "Not caught yet"}</span></td>'
+                cells += f'<td><span class="verdict bad">{icon("bad")}{"Never looks" if s is CHECK else ("Never caught" if AGENT_DONE else "Not caught yet")}</span></td>'
         rows += (f'<tr><td><b>{esc(bug_label(b["label"]))}</b><span class="kind">a bug from day {b["start_day"]}, not an idea</span></td>'
                  f'<td><span class="kind">Engineering fixes it 2 days after a correct report</span></td>{cells}</tr>')
 
@@ -668,6 +668,30 @@ def season() -> str:
     notebook = (f'<div class="page-sec"><div class="wrap"><h2>Lift\'s notebook</h2><p>Lift doesn\'t see last week\'s conversation. '
                 f'This is the note it rewrote for itself at the end of its latest session, verbatim.</p>'
                 f'<pre class="code" style="white-space:pre-wrap;max-width:820px">{esc(AGENT["notebook"])}</pre></div></div>') if AGENT and AGENT.get("notebook") else ""
+    wrong = ""
+    if AGENT and AGENT_DONE:
+        items = []
+        for i in DATA["ideas"]:
+            v = i["conversion"] * i["order_value"]
+            if AGENT["fate"].get(i["id"]) == "shipped" and v < 1:
+                why = (f"It sells more but earns less: orders +{round((i['conversion'] - 1) * 100)}%, order value "
+                       f"−{round((1 - i['order_value']) * 100)}%." if i["order_value"] < 1 < i["conversion"] else "It hurts revenue.")
+                items.append(f"<li><strong>Shipped “{esc(i['title'])}”.</strong> {why} Its test came out a winner on "
+                             f"{i['step']} conversion, and the revenue-per-visitor guardrail didn't find a significant drop, so it shipped.</li>")
+        for p in AGENT["problems"]:
+            if p.get("reported_day") is None:
+                lbl = bug_label(p["label"])
+                items.append(f"<li><strong>Never reported a bug:</strong> {esc(lbl[:1].lower() + lbl[1:])}, "
+                             f"from day {p['start_day']}.</li>")
+        if AGENT["false_alarms"]:
+            n = AGENT["false_alarms"]
+            items.append(f"<li><strong>{n} false alarm{'s' if n > 1 else ''}:</strong> engineering looked for a problem that wasn't there.</li>")
+        notes = "".join(f'<div class="tldr" style="margin-top:20px"><b>Correction</b>{esc(c["text"])}</div>'
+                        for c in AGENT.get("corrections", []))
+        if items or notes:
+            wrong = (f'<div class="page-sec prose"><div class="wrap"><h2>What Lift got wrong</h2>'
+                     f'<p>{"Lift beat the checklist, but not by being right every time." if AGENT["value"] > CHECK["value"] else "Where Lift fell short."}</p><ul>{"".join(items)}</ul>{notes}</div></div>')
+
     def kind(i):
         v = i["conversion"] * i["order_value"]
         return "discount" if i["order_value"] < 1 < i["conversion"] else "gain" if v > 1 else "hurts" if v < 1 else "nothing"
@@ -709,6 +733,7 @@ def season() -> str:
   <h2>The hidden truth</h2><p>What each idea really does, which neither policy could see, next to what each one decided.</p>
   <div class="table-wrap"><table id="truth"><thead><tr><th scope="col">Idea</th><th scope="col">Really does</th><th scope="col">Lift agent</th><th scope="col">Checklist</th></tr></thead><tbody>{rows}</tbody></table></div>
 </div></div>
+{wrong}
 {notebook}"""
     ld = [breadcrumb_ld(crumbs),
           {"@type": "TechArticle", "headline": "Ten weeks running a store, scored in dollars", "description": season_sentence(),
@@ -946,7 +971,7 @@ def llms_full() -> str:
 {ideas}
 
 Reference points over the same {DAYS} days: best possible {money(ORACLE_END)}, checklist {money(CHECK['value'])}, ship every idea untested {money(SHIP_ALL_END)}, doing nothing $0 (baseline revenue {money(DATA['baseline_revenue'])}).
-"""
+{"".join(chr(10) + "Correction: " + c["text"] + chr(10) for c in (AGENT or {}).get("corrections", []))}"""
 
 
 def sitemap() -> str:

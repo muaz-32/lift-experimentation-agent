@@ -60,10 +60,19 @@ expected revenue above doing nothing:
 |---|---|---|
 | Ship every idea untested | $127,557 | 28% |
 | Checklist, no AI (same stats engine, backlog order, never looks for bugs) | $222,230 | 50% |
-| **Lift agent**, after 5 of 10 weeks | $99,590 | **53%** over those weeks (checklist: 45%) |
+| **Lift agent** (`gpt-oss-120b` on Groq's free tier, 219k tokens) | **$294,676** | **66%** |
 | Best possible (knows the truth) | $448,536 | 100% |
 
-Lift's season is still being played on Groq's free tier; it resumes where it stopped each day.
+Where Lift pulled ahead: it reported a Safari payment bug five days after it started, so engineering fixed it, and it
+shipped search autocomplete, a real gain the checklist tested but stopped. Where it went wrong: it shipped "buy two,
+get 15% off", which sells more but earns less (orders +6%, order value −14%; its test was a winner on cart conversion
+and the revenue guardrail didn't find a significant drop, while the checklist stopped the same idea), it never
+reported a cart bug for German visitors, and it raised one false alarm.
+
+> **Correction.** After this season I found a bug in the store: it accepted a request to ship a change that was
+> already live. Lift asked to ship the bundle discount again on days 63 and 77, and the store applied it three times
+> on top of itself. The store now refuses a repeat ship (with a test), and the season's record was corrected to match.
+> Uncorrected, it scored $260,658 (58%). Lift's sessions in weeks 9 and 10 saw traffic from the uncorrected store.
 Full write-ups are on the [website](https://lift-experimentation-agent.onrender.com/season/).
 
 <table>
@@ -209,7 +218,7 @@ revenue above doing nothing, next to reference points:
 | Nobody (do nothing) | $0 | 0% | |
 | Ship every idea untested | $127,557 | 28% | 0/2 |
 | **Checklist, no AI**: ship winners, stop the rest, test the next idea in backlog order, never look for problems | **$222,230** | **50%** | 0/2 |
-| **Lift agent** (5 of 10 weeks played so far) | $99,590 | 53% over those weeks (checklist: 45%) | 1/1 so far |
+| **Lift agent** (10 weeks, corrected as above) | **$294,676** | **66%** | 1/2 |
 | Oracle: ships every real gain the day it's suggested, problems fixed as they start | $448,536 | 100% | 2/2 |
 
 The checklist is a strong baseline, because the stats engine already does the hard part. For the AI to earn its
@@ -220,7 +229,7 @@ more but earn less, and catch the bugs.
 Groq's request cap, so it kept calling `list_ideas` again, and it checked each funnel step separately. Now the
 briefing carries the status and backlog, `health_check` scans every step in one call, and `propose_test` plans and
 asks in one. The same week took 7 steps and 20k tokens. Later weeks need more steps (stopping, shipping, chasing
-bugs), so a season should take roughly 200-300k tokens: one to two days of Groq's free tier. Runs resume where they
+bugs), so a season should take roughly 200-300k tokens: one to two days of Groq's free tier. The real season took 219k. Runs resume where they
 stopped.
 
 ```bash

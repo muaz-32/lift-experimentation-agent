@@ -96,6 +96,16 @@ def test_only_winners_ship_and_shipping_lasts(store):
     assert store.true_value_multiplier() == pytest.approx(1.15)
 
 
+def test_a_change_ships_only_once(store):
+    checkout = launch(store, "simple-checkout")
+    store.advance(10)
+    store.approve(store.request_ship(checkout, "clear winner")["id"])
+    with pytest.raises(LiveError, match="already shipped on day"):
+        store.request_ship(checkout, "ship it again")
+    assert len(store.state["shipped"]) == 1
+    assert store.true_value_multiplier() == pytest.approx(1.15)
+
+
 def test_harmful_variant_is_stopped_automatically(tmp_path):
     scenario = add_idea(tmp_path, id="bad-idea", step="checkout", true_multiplier=0.6)
     store = LiveStore.create(scenario, tmp_path / "shop")

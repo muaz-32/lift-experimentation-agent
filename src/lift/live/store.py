@@ -192,7 +192,16 @@ class LiveStore:
             raise LiveError(f"an experiment is already running on '{plan['step']}'; one test per step at a time")
         return self._request("launch", plan_id, reason)
 
+    def _already_shipped(self, exp_id: str) -> None:
+        """Shipping is once per idea: a second ship would stack the same change on itself."""
+        idea_id = self.state["experiments"][exp_id]["idea_id"] if exp_id in self.state["experiments"] else None
+        for s in self.state["shipped"]:
+            if s["idea_id"] == idea_id:
+                raise LiveError(f"{exp_id} can't ship: '{idea_id}' already shipped on day {s['day']} "
+                                f"(via {s['experiment']}) and is live for everyone")
+
     def request_ship(self, exp_id: str, reason: str) -> dict:
+        self._already_shipped(exp_id)
         verdict = self.verdict(exp_id).verdict.value
         if verdict != "winner":
             raise LiveError(f"{exp_id} can't ship: the stats engine says {verdict}, and only winners ship")
@@ -217,6 +226,7 @@ class LiveStore:
             outcome = f"Launched {exp_id}. It starts collecting data from day {self.day}."
         else:
             exp_id = req["target"]
+            self._already_shipped(exp_id)
             verdict = self.verdict(exp_id).verdict.value
             if verdict != "winner":
                 raise LiveError(f"{exp_id} is no longer a winner ({verdict}); not shipping")
